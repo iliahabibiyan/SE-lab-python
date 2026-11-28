@@ -85,6 +85,15 @@ API requests for Bruno are in `tests-api/` (open the folder in Bruno, choose the
 | `LOG_LEVEL` | INFO | log level |
 | `S1_PORT`, `FRONTEND_PORT`, `DB_HOST_PORT` | 8081, 8080, 5432 | published ports (Compose only) |
 
+## Database migrations
+Migrations are Alembic revisions in `alembic/versions` (`0001` to `0008`). The service runs `alembic upgrade head` at start, so a new database is created by starting the service.
+```bash
+alembic upgrade head                                    # by hand (DATABASE_URL points to the database)
+alembic revision -m "add something" --rev-id 0009       # new revision; write upgrade() and downgrade()
+alembic downgrade -1
+```
+A merged revision is never edited: add a new one. After the new revision is merged, add its checksum to `FROZEN` in `tests/test_migrations.py` (the test shows it). A database created before Alembic is marked automatically; nothing is lost.
+
 ## CI and releases
 - `.github/workflows/ci.yml` runs on every pull request: `backend` (ruff, tests on SQLite and a real PostgreSQL, coverage, image build), `frontend` (eslint, build, generated api types up to date) and `contract` (redocly lint).
 - Before a pull request: `ruff check . && ruff format --check . && pytest`.
