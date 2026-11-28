@@ -16,7 +16,7 @@ ENV PATH="/opt/venv/bin:$PATH"
 COPY --from=build /opt/venv /opt/venv
 COPY main.py ./
 COPY app ./app
-COPY migrations ./migrations
+COPY alembic ./alembic
 USER 10001:10001
 EXPOSE 8081
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8081"]

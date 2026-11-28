@@ -1,14 +1,16 @@
 import os
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine, text
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Engine, create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
     "postgresql+psycopg2://labbank:labbank@localhost:5432/s1_accounts",
 )
-MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
+ALEMBIC_DIR = Path(__file__).resolve().parent.parent / "alembic"
 
 _connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(DATABASE_URL, pool_pre_ping=True, connect_args=_connect_args)
@@ -27,18 +29,27 @@ def get_db():
         db.close()
 
 
-def run_migrations(target: Engine | None = None) -> None:
-    """Run every migrations/*.sql file (sorted by name) that has not been applied yet.
+def alembic_config() -> Config:
+    config = Config()
+    config.set_main_option("script_location", str(ALEMBIC_DIR))
+    return config
 
-    Runs on `target` (default: the app database).
-    """
-    with (target or engine).begin() as conn:
-        conn.execute(text("CREATE TABLE IF NOT EXISTS schema_migrations (filename VARCHAR(255) PRIMARY KEY)"))
-        done = {row[0] for row in conn.execute(text("SELECT filename FROM schema_migrations"))}
-        for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
-            if path.name in done:
-                continue
-            for statement in path.read_text(encoding="utf-8").split(";"):
-                if statement.strip():
-                    conn.exec_driver_sql(statement)
-            conn.execute(text("INSERT INTO schema_migrations (filename) VALUES (:f)"), {"f": path.name})
+
+def _mark_database_made_before_alembic(connection, config: Config) -> None:
+    """Before Alembic the applied files were listed in schema_migrations. Mark such a database as migrated up to there."""
+    tables = inspect(connection).get_table_names()
+    if "alembic_version" in tables or "schema_migrations" not in tables:
+        return
+    names = [row[0] for row in connection.execute(text("SELECT filename FROM schema_migrations"))]
+    if names:
+        last = max(int(name.split("_")[0]) for name in names)
+        command.stamp(config, f"{last:04d}")
+
+
+def run_migrations(target: Engine | None = None) -> None:
+    """Bring the database (default: the application database) to the latest Alembic revision."""
+    config = alembic_config()
+    with (target or engine).begin() as connection:
+        config.attributes["connection"] = connection
+        _mark_database_made_before_alembic(connection, config)
+        command.upgrade(config, "head")
