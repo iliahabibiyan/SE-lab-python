@@ -7,7 +7,7 @@
 # Backend code, migrations and tests
 /app/             @iliahabibiyan @masih-mn @mreza127
 /main.py          @iliahabibiyan @masih-mn @mreza127
-/migrations/      @iliahabibiyan @masih-mn @mreza127
+/alembic/         @iliahabibiyan @masih-mn @mreza127
 /tests/           @iliahabibiyan @masih-mn @mreza127
 /tests-api/       @iliahabibiyan @masih-mn @mreza127
 
