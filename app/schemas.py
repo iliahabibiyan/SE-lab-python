@@ -172,3 +172,8 @@ class AccountResponse(BaseModel):
     sheba_number: str
     status: str
     account_type: str
+
+
+class AccountListResponse(BaseModel):
+    items: list[AccountResponse]
+    next_cursor: str | None = None  # pass it as ?cursor=... for the next page; null on the last page

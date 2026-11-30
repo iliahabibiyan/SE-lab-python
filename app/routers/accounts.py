@@ -16,6 +16,11 @@ from app.iban import generate_sheba
 from app.models import Account, User
 from app.permissions import ensure_can_open_account
 from app.schemas import AccountCreate, AccountResponse
+from fastapi import APIRouter, Depends, Query, Request          # Query اضافه شود
+from app.iban import generate_sheba, is_valid_sheba             # is_valid_sheba اضافه شود
+from app.permissions import STAFF_ROLES, ensure_can_open_account  # STAFF_ROLES اضافه شود
+from app.schemas import AccountCreate, AccountListResponse, AccountResponse  # AccountListResponse اضافه شود
+from app.validators import normalize_digits                     # جدید (بعد از خط from app.schemas)
 
 router = APIRouter(prefix="/api/v1/accounts", tags=["accounts"])
 logger = logging.getLogger("labbank")
@@ -24,6 +29,40 @@ MAX_ACCOUNTS_PER_USER = int(os.getenv("MAX_ACCOUNTS_PER_USER", "5"))
 
 ACCOUNT_NOT_FOUND = "Account not found"
 USER_NOT_FOUND = "User not found"
+
+@router.get("", response_model=AccountListResponse)
+def list_accounts(
+    sheba_number: str | None = Query(None, description="exact Sheba number"),
+    user_id: UUID | None = Query(None, description="owner of the accounts"),
+    limit: int = Query(50, ge=1, le=200),
+    cursor: str | None = Query(None, description="next_cursor of the previous page"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """US7: find accounts by Sheba number and/or owner. A customer sees only his own accounts; staff see all."""
+    query = select(Account).order_by(Account.id).limit(limit + 1)  # one extra row tells us if there is a next page
+    if current_user.role not in STAFF_ROLES:
+        query = query.where(Account.user_id == current_user.id)
+
+    if sheba_number is not None:
+        sheba = normalize_digits(sheba_number).upper()
+        if not is_valid_sheba(sheba):
+            raise ApiError(
+                400,
+                "VALIDATION_ERROR",
+                "Invalid or incomplete input",
+                extra={"errors": [{"field": "sheba_number", "message": "Sheba number is not valid"}]},
+            )
+        query = query.where(Account.sheba_number == sheba)
+    if user_id is not None:
+        query = query.where(Account.user_id == str(user_id))
+    if cursor:
+        query = query.where(Account.id > cursor)
+
+    rows = db.scalars(query).all()
+    next_cursor = rows[limit - 1].id if len(rows) > limit else None
+    items = [AccountResponse.model_validate(account) for account in rows[:limit]]
+    return AccountListResponse(items=items, next_cursor=next_cursor)
 
 
 @router.get("/{account_id}", response_model=AccountResponse)
