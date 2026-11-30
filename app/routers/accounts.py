@@ -3,7 +3,7 @@ import logging
 import os
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -12,15 +12,11 @@ from app.clients.s2_client import S2Client, S2Unavailable, get_s2_client
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.errors import ApiError
-from app.iban import generate_sheba
+from app.iban import generate_sheba, is_valid_sheba
 from app.models import Account, User
-from app.permissions import ensure_can_open_account
-from app.schemas import AccountCreate, AccountResponse
-from fastapi import APIRouter, Depends, Query, Request          # Query اضافه شود
-from app.iban import generate_sheba, is_valid_sheba             # is_valid_sheba اضافه شود
-from app.permissions import STAFF_ROLES, ensure_can_open_account  # STAFF_ROLES اضافه شود
-from app.schemas import AccountCreate, AccountListResponse, AccountResponse  # AccountListResponse اضافه شود
-from app.validators import normalize_digits                     # جدید (بعد از خط from app.schemas)
+from app.permissions import STAFF_ROLES, ensure_can_open_account
+from app.schemas import AccountCreate, AccountListResponse, AccountResponse
+from app.validators import normalize_digits
 
 router = APIRouter(prefix="/api/v1/accounts", tags=["accounts"])
 logger = logging.getLogger("labbank")
