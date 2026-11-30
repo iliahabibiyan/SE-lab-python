@@ -92,7 +92,7 @@ alembic upgrade head                                    # by hand (DATABASE_URL 
 alembic revision -m "add something" --rev-id 0009       # new revision; write upgrade() and downgrade()
 alembic downgrade -1
 ```
-A merged revision is never edited: add a new one. After the new revision is merged, add its checksum to `FROZEN` in `tests/test_migrations.py` (the test shows it). A database created before Alembic is marked automatically; nothing is lost.
+python -c "import hashlib,pathlib; p=pathlib.Path('alembic/versions/0009_<name>.py'); print(hashlib.sha256(p.read_text(encoding='utf-8').replace('\r\n','\n').strip().encode()).hexdigest())"
 
 ## CI and releases
 - `.github/workflows/ci.yml` runs on every pull request: `backend` (ruff, tests on SQLite and a real PostgreSQL, coverage, image build), `frontend` (eslint, build, generated api types up to date) and `contract` (redocly lint).

@@ -1,5 +1,4 @@
 import hashlib
-import pathlib
 
 from alembic import command
 from alembic.script import ScriptDirectory
@@ -7,8 +6,8 @@ from sqlalchemy import create_engine, inspect, text
 
 from app.database import ALEMBIC_DIR, alembic_config, run_migrations
 
-# Once a revision is merged it is never edited (a new revision is added instead). Add the checksum of a new revision
-# here when it is merged: the failure message of test_merged_revisions_are_not_edited prints it.
+# Once a revision is merged it is never edited (a new revision is added instead). After a new revision is merged,
+# add its checksum here (command in README, section Database migrations).
 FROZEN = {
     "0001": "1655dda36e0897f65fb81adbbf993cd9d1e115281d3b51e2547e471e80c3cddd",
     "0002": "56b43a34a280f06f51eab8504aa62cf742c02a226936e3b73a46fd034a42bc0c",
@@ -76,7 +75,13 @@ def test_database_made_before_alembic_is_marked_and_keeps_its_data(tmp_path):
     with engine.begin() as connection:
         connection.execute(text("DROP TABLE alembic_version"))
         connection.execute(text("CREATE TABLE schema_migrations (filename VARCHAR(255) PRIMARY KEY)"))
-        for name in ("001_create_users.sql", "002_add_password_hash.sql", "003_add_login_lockout.sql", "004_add_user_role.sql"):
+        old_files = (
+            "001_create_users.sql",
+            "002_add_password_hash.sql",
+            "003_add_login_lockout.sql",
+            "004_add_user_role.sql",
+        )
+        for name in old_files:
             connection.execute(text("INSERT INTO schema_migrations (filename) VALUES (:name)"), {"name": name})
         connection.execute(
             text(
@@ -97,4 +102,4 @@ def test_merged_revisions_are_not_edited():
         text_of_file = path.read_text(encoding="utf-8").replace("\r\n", "\n").strip()
         digest = hashlib.sha256(text_of_file.encode()).hexdigest()
         if revision in FROZEN:
-            assert FROZEN[revision] == digest, f"revision {revision} was edited after it was merged: add a new revision instead"
+            assert FROZEN[revision] == digest, f"revision {revision} was edited after merge: add a new revision"

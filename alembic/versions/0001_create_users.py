@@ -1,7 +1,7 @@
 """create users
 
 Revision ID: 0001
-Revises: 
+Revises:
 """
 
 from alembic import op

@@ -1,10 +1,9 @@
 from datetime import date
 
 import pytest
+from alembic.script import ScriptDirectory
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError, OperationalError
-
-from alembic.script import ScriptDirectory
 
 from app.database import alembic_config, run_migrations
 from app.models import Account, User
@@ -26,6 +25,7 @@ def add_user(db, national_code="0013542419") -> User:
     db.add(user)
     db.commit()
     return user
+
 
 def current_revision(pg_engine) -> str:
     with pg_engine.connect() as conn:
