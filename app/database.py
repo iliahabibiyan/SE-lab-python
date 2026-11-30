@@ -36,7 +36,7 @@ def alembic_config() -> Config:
 
 
 def _mark_database_made_before_alembic(connection, config: Config) -> None:
-    """Before Alembic the applied files were listed in schema_migrations. Mark such a database as migrated up to there."""
+    """Databases made before Alembic listed their applied files in schema_migrations: mark them as migrated."""
     tables = inspect(connection).get_table_names()
     if "alembic_version" in tables or "schema_migrations" not in tables:
         return
