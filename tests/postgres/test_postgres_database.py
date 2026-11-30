@@ -1,11 +1,11 @@
-import pathlib
 from datetime import date
 
 import pytest
+from alembic.script import ScriptDirectory
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError, OperationalError
 
-from app.database import MIGRATIONS_DIR, run_migrations
+from app.database import alembic_config, run_migrations
 from app.models import Account, User
 
 pytestmark = pytest.mark.postgres
@@ -27,19 +27,19 @@ def add_user(db, national_code="0013542419") -> User:
     return user
 
 
-def test_all_migrations_run_on_postgresql(pg_engine):
-    files = sorted(path.name for path in pathlib.Path(MIGRATIONS_DIR).glob("*.sql"))
+def current_revision(pg_engine) -> str:
     with pg_engine.connect() as conn:
-        applied = sorted(row[0] for row in conn.execute(text("SELECT filename FROM schema_migrations")))
-    assert applied == files
+        return conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
+
+
+def test_all_migrations_run_on_postgresql(pg_engine):
+    assert current_revision(pg_engine) == ScriptDirectory.from_config(alembic_config()).get_current_head()
     assert {"users", "accounts"} <= set(inspect(pg_engine).get_table_names())
 
 
 def test_running_the_migrations_again_changes_nothing(pg_engine):
     run_migrations(pg_engine)
-    with pg_engine.connect() as conn:
-        count = conn.execute(text("SELECT count(*) FROM schema_migrations")).scalar()
-    assert count == len(list(pathlib.Path(MIGRATIONS_DIR).glob("*.sql")))
+    assert current_revision(pg_engine) == ScriptDirectory.from_config(alembic_config()).get_current_head()
 
 
 def test_foreign_key_of_accounts_is_enforced(pg_session_factory):

@@ -70,6 +70,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Lint the OpenAPI contract
-        run: npx --yes @redocly/cli lint openapi/account.yaml
+        run: npx --yes @redocly/cli lint --config .redocly.yaml openapi/account.yaml
