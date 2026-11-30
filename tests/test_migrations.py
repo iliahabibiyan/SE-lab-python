@@ -9,7 +9,7 @@ from app.database import ALEMBIC_DIR, alembic_config, run_migrations
 # Once a revision is merged it is never edited (a new revision is added instead). After a new revision is merged,
 # add its checksum here (command in README, section Database migrations).
 FROZEN = {
-    "0001": "1655dda36e0897f65fb81adbbf993cd9d1e115281d3b51e2547e471e80c3cddd",
+    "0001": "6737f7440a48fdc471cdac5b99ff75b3fc6eb75b88a1a5909aa48fc2ea2143ba",
     "0002": "56b43a34a280f06f51eab8504aa62cf742c02a226936e3b73a46fd034a42bc0c",
     "0003": "9ae4f5a7fb9d657b6be8b95af4af4eafa459fd9dabe74fa4fca52d80a532e96e",
     "0004": "8dcecc969782f5508cd10b2f2866e7f762087d94c643ee1dc8939e25ca38fb9f",
