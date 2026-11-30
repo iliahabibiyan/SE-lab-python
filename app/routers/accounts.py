@@ -26,6 +26,7 @@ MAX_ACCOUNTS_PER_USER = int(os.getenv("MAX_ACCOUNTS_PER_USER", "5"))
 ACCOUNT_NOT_FOUND = "Account not found"
 USER_NOT_FOUND = "User not found"
 
+
 @router.get("", response_model=AccountListResponse)
 def list_accounts(
     sheba_number: str | None = Query(None, description="exact Sheba number"),

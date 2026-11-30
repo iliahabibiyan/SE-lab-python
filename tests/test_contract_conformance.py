@@ -171,6 +171,7 @@ def test_account_endpoints(client, monkeypatch):
         400,
     )
 
+
 def test_account_for_a_user_who_is_not_active_and_for_an_unknown_user(client):
     register_user(client)
     other = register_other_user(client)
