@@ -164,6 +164,12 @@ def test_account_endpoints(client, monkeypatch):
     assert_matches_contract(client.get(f"{API}/accounts/{account_id}"), "getAccount", 200)
     assert_matches_contract(client.get(f"{API}/accounts/{new_id()}"), "getAccount", 404)
     assert_matches_contract(client.get(f"{API}/accounts/not-a-uuid"), "getAccount", 400)
+    assert_matches_contract(client.get(f"{API}/accounts", headers=headers), "listAccounts", 200)
+    assert_matches_contract(
+        client.get(f"{API}/accounts", params={"sheba_number": "IR12"}, headers=headers),
+        "listAccounts",
+        400,
+    )
 
 
 def test_account_for_a_user_who_is_not_active_and_for_an_unknown_user(client):
