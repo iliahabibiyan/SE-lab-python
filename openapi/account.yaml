@@ -430,6 +430,62 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /accounts/{account_id}/transfer-limit:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [accounts]
+      operationId: getTransferLimit
+      summary: Transfer limit of an account
+      description: The owner of the account or staff (ADMIN, MANAGER, OFFICER). Anybody else gets 404.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The transfer limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Money'
+              example:
+                amount: 50000000
+                currency: IRR
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [accounts]
+      operationId: updateTransferLimit
+      summary: Set the transfer limit of an account
+      description: Only staff (ADMIN, MANAGER, OFFICER). The limit is the highest amount of one transfer from this account.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferLimitUpdate'
+            example:
+              amount: 200000000
+      responses:
+        '200':
+          description: The new transfer limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Money'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 components:
   securitySchemes:
     bearerAuth:
@@ -806,6 +862,17 @@ components:
       properties:
         status:
           $ref: '#/components/schemas/AccountStatus'
+    TransferLimitUpdate:
+      type: object
+      required: [amount]
+      additionalProperties: false
+      properties:
+        amount:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000000
+          description: Amount in Rial (GEN-03). Never a float.
     TransferCheckRequest:
       type: object
       required: [source_sheba, destination_sheba]

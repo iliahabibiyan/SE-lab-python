@@ -232,6 +232,33 @@ export interface paths {
         patch: operations["updateAccountStatus"];
         trace?: never;
     };
+    "/accounts/{account_id}/transfer-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the account. */
+                account_id: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Transfer limit of an account
+         * @description The owner of the account or staff (ADMIN, MANAGER, OFFICER). Anybody else gets 404.
+         */
+        get: operations["getTransferLimit"];
+        /**
+         * Set the transfer limit of an account
+         * @description Only staff (ADMIN, MANAGER, OFFICER). The limit is the highest amount of one transfer from this account.
+         */
+        put: operations["updateTransferLimit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -382,6 +409,13 @@ export interface components {
         };
         AccountStatusUpdate: {
             status: components["schemas"]["AccountStatus"];
+        };
+        TransferLimitUpdate: {
+            /**
+             * Format: int64
+             * @description Amount in Rial (GEN-03). Never a float.
+             */
+            amount: number;
         };
         TransferCheckRequest: {
             source_sheba: components["schemas"]["Sheba"];
@@ -954,6 +988,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Account"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTransferLimit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the account. */
+                account_id: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The transfer limit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "amount": 50000000,
+                     *       "currency": "IRR"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Money"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateTransferLimit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the account. */
+                account_id: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "amount": 200000000
+                 *     }
+                 */
+                "application/json": components["schemas"]["TransferLimitUpdate"];
+            };
+        };
+        responses: {
+            /** @description The new transfer limit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Money"];
                 };
             };
             400: components["responses"]["ValidationError"];
