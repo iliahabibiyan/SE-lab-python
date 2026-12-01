@@ -161,6 +161,8 @@ def test_account_endpoints(client, monkeypatch):
     )
 
     account_id = created.json()["id"]
+    assert_matches_contract(client.get(f"{API}/accounts/{account_id}/transfer-limit", headers=headers), "getTransferLimit", 200)
+    assert_matches_contract(client.put(f"{API}/accounts/{account_id}/transfer-limit", json={"amount": 1}, headers=headers), "updateTransferLimit", 403)
     assert_matches_contract(client.get(f"{API}/accounts/{account_id}"), "getAccount", 200)
     assert_matches_contract(client.get(f"{API}/accounts/{new_id()}"), "getAccount", 404)
     assert_matches_contract(client.get(f"{API}/accounts/not-a-uuid"), "getAccount", 400)
