@@ -10,18 +10,20 @@ from sqlalchemy.orm import Session
 
 from app.clients.s2_client import S2Client, S2Unavailable, get_s2_client
 from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, require_roles
 from app.errors import ApiError
 from app.iban import generate_sheba, is_valid_sheba
 from app.models import Account, User
 from app.permissions import STAFF_ROLES, ensure_can_open_account
-from app.schemas import AccountCreate, AccountListResponse, AccountResponse
+from app.schemas import AccountCreate, AccountListResponse, AccountResponse, MoneyResponse, TransferLimitUpdate
 from app.validators import normalize_digits
 
 router = APIRouter(prefix="/api/v1/accounts", tags=["accounts"])
 logger = logging.getLogger("labbank")
 
 MAX_ACCOUNTS_PER_USER = int(os.getenv("MAX_ACCOUNTS_PER_USER", "5"))
+
+require_staff = require_roles(*STAFF_ROLES)  # ADMIN, MANAGER and OFFICER
 
 ACCOUNT_NOT_FOUND = "Account not found"
 USER_NOT_FOUND = "User not found"
@@ -122,3 +124,36 @@ def create_account(
             )
         return account
     raise ApiError(503, "SERVICE_UNAVAILABLE", "Could not generate a Sheba number; try again")
+
+
+def visible_account(db: Session, account_id: UUID, current_user: User) -> Account:
+    """The account if the user may see it. A customer gets 404 for the account of somebody else (no hint)."""
+    account = db.get(Account, str(account_id))
+    if account is None or (account.user_id != current_user.id and current_user.role not in STAFF_ROLES):
+        raise ApiError(404, "NOT_FOUND", ACCOUNT_NOT_FOUND)
+    return account
+
+
+@router.get("/{account_id}/transfer-limit", response_model=MoneyResponse)
+def get_transfer_limit(
+    account_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """The transfer limit of an account: for its owner and for staff."""
+    account = visible_account(db, account_id, current_user)
+    return MoneyResponse(amount=account.transfer_limit)
+
+
+@router.put("/{account_id}/transfer-limit", response_model=MoneyResponse)
+def set_transfer_limit(
+    account_id: UUID,
+    body: TransferLimitUpdate,
+    current_user: User = Depends(require_staff),  # only ADMIN, MANAGER and OFFICER
+    db: Session = Depends(get_db),
+):
+    """Staff set the highest amount of one transfer from this account."""
+    account = visible_account(db, account_id, current_user)
+    account.transfer_limit = body.amount
+    db.commit()
+    return MoneyResponse(amount=account.transfer_limit)

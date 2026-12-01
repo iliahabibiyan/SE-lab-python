@@ -2,7 +2,7 @@ from datetime import date
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 from app.validators import (
     is_valid_national_code,
@@ -177,3 +177,16 @@ class AccountResponse(BaseModel):
 class AccountListResponse(BaseModel):
     items: list[AccountResponse]
     next_cursor: str | None = None  # pass it as ?cursor=... for the next page; null on the last page
+
+
+class MoneyResponse(BaseModel):
+    """GEN-03: an amount is an integer number of Rial together with its currency."""
+
+    amount: int
+    currency: Literal["IRR"] = "IRR"
+
+
+class TransferLimitUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    amount: StrictInt = Field(ge=0, le=1_000_000_000_000)  # StrictInt: 5.5, "10" and true are refused

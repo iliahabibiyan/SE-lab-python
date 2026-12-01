@@ -1,10 +1,13 @@
 from datetime import date, datetime
 
-from sqlalchemy import ForeignKey, Integer, String
+from sqlalchemy import BigInteger, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
 from app.utils import new_id
+
+
+DEFAULT_TRANSFER_LIMIT = 50_000_000  # Rial; the highest amount of one transfer, until staff change it
 
 
 class User(Base):
@@ -33,3 +36,4 @@ class Account(Base):
     sheba_number: Mapped[str] = mapped_column(String(26), unique=True)
     status: Mapped[str] = mapped_column(String(10), default="ACTIVE")  # ACTIVE, INACTIVE or BLOCKED
     account_type: Mapped[str] = mapped_column(String(10), default="CURRENT")  # CURRENT, SAVINGS or DEPOSIT
+    transfer_limit: Mapped[int] = mapped_column(BigInteger, default=DEFAULT_TRANSFER_LIMIT)  # Rial (GEN-03)
