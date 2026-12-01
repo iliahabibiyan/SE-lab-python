@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db, run_migrations
 from app.errors import ApiError, register_error_handlers
 from app.middleware import correlation_middleware
-from app.routers import accounts, auth, users
+from app.routers import accounts, auth, transfer_check, users
 from app.seed import seed_demo_data
 from app.tokens import get_secret
 
@@ -38,6 +38,7 @@ register_error_handlers(app)
 app.include_router(users.router)
 app.include_router(auth.router)
 app.include_router(accounts.router)
+app.include_router(transfer_check.router)
 
 
 @app.get("/health")
