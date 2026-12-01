@@ -228,7 +228,7 @@ paths:
     patch:
       tags: [users]
       operationId: updateUserStatus
-      summary: Planned - change the status of a user
+      summary: Change the status of a user
       description: |
         Only ADMIN, MANAGER (branch manager) or OFFICER (compliance officer). Nobody can change his own status (409).
         A BLOCKED or INACTIVE user can not log in and all his tokens stop working. His accounts are not changed.
@@ -264,7 +264,7 @@ paths:
     post:
       tags: [accounts]
       operationId: createAccount
-      summary: Planned - open a new account for a user
+      summary: Open a new account for a user
       description: |
         A customer opens an account for himself; ADMIN, MANAGER and OFFICER can open one for any user.
         The owner must exist (404) and be ACTIVE (400 with code `USER_NOT_ACTIVE`). A user can have at most 5 accounts (409).
@@ -300,7 +300,7 @@ paths:
     get:
       tags: [accounts]
       operationId: listAccounts
-      summary: Planned - list or search accounts
+      summary: List or search accounts
       description: Find an account by Sheba number, or list the accounts of a user.
       security:
         - bearerAuth: []
@@ -335,11 +335,11 @@ paths:
     post:
       tags: [accounts]
       operationId: checkTransferAccounts
-      summary: Planned - check the source and destination account of a transfer (S3)
+      summary: Check the source and destination account of a transfer (S3)
       description: |
         Order of the checks: source account exists (else 404) -> token is valid for the source account (else 401)
         -> destination account (`destination.found` is false when it is not a LabBank account).
-        Details: `docs/contracts/s1-transfer-check.openapi.yaml`.
+        Details: `docs/s1-transfer-check.openapi.yaml`.
       security:
         - bearerAuth: []
       requestBody:
