@@ -179,6 +179,14 @@ class AccountListResponse(BaseModel):
     next_cursor: str | None = None  # pass it as ?cursor=... for the next page; null on the last page
 
 
+class AccountStatusUpdate(BaseModel):
+    """Request body of PATCH /api/v1/accounts/{account_id}/status (US8)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["ACTIVE", "INACTIVE", "BLOCKED"]
+
+
 class MoneyResponse(BaseModel):
     """GEN-03: an amount is an integer number of Rial together with its currency."""
 
