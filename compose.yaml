@@ -44,9 +44,9 @@ services:
   s2:
     # stub of S2 (Ledger), made from the contract of the call S1 -> S2 (account created)
     image: stoplight/prism:5
-    command: mock -h 0.0.0.0 -p 8082 /contracts/s2-account-created.openapi.yaml
+    command: mock -h 0.0.0.0 -p 8082 /contracts/s2-ledger.openapi.yaml
     volumes:
-      - ./docs/s2-account-created.openapi.yaml:/contracts/s2-account-created.openapi.yaml:ro
+      - ./docs/s2-ledger.openapi.yaml:/contracts/s2-ledger.openapi.yaml:ro
 
 
     frontend:
