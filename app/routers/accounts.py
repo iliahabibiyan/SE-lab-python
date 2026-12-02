@@ -15,7 +15,14 @@ from app.errors import ApiError
 from app.iban import generate_sheba, is_valid_sheba
 from app.models import Account, User
 from app.permissions import STAFF_ROLES, ensure_can_open_account
-from app.schemas import AccountCreate, AccountListResponse, AccountResponse, AccountStatusUpdate, MoneyResponse, TransferLimitUpdate
+from app.schemas import (
+    AccountCreate,
+    AccountListResponse,
+    AccountResponse,
+    AccountStatusUpdate,
+    MoneyResponse,
+    TransferLimitUpdate,
+)
 from app.validators import normalize_digits
 
 router = APIRouter(prefix="/api/v1/accounts", tags=["accounts"])
