@@ -9,33 +9,37 @@ class S2Unavailable(Exception):
 
 
 class S2Client(Protocol):
-    """What S1 tells S2 (Ledger). Tests use a fake with the same method."""
+    """What S1 tells S2 (Ledger). Tests use a fake with the same methods."""
 
     def account_created(self, account_id: str, correlation_id: str | None = None) -> None: ...
 
+    def account_status_changed(self, account_id: str, active: bool, correlation_id: str | None = None) -> None: ...
+
 
 class HttpS2Client:
-    """Calls POST /api/v1/accounts of S2 (contract: account created). The base URL comes from S2_BASE_URL."""
+    """Calls S2 (contracts: account created, account status changed). The base URL comes from S2_BASE_URL."""
 
     def __init__(self, base_url: str | None, timeout: float = 2.0):
         self.base_url = (base_url or "").rstrip("/")
         self.timeout = timeout
 
     def account_created(self, account_id: str, correlation_id: str | None = None) -> None:
+        headers = {"Idempotency-Key": account_id}  # a retry with the same key is harmless for S2
+        self._send("POST", "/api/v1/accounts", {"account_id": account_id}, headers, correlation_id)
+
+    def account_status_changed(self, account_id: str, active: bool, correlation_id: str | None = None) -> None:
+        # the body is an absolute value, so sending it twice is harmless
+        self._send("PATCH", f"/api/v1/accounts/{account_id}/status", {"active": active}, {}, correlation_id)
+
+    def _send(self, method: str, path: str, body: dict, headers: dict, correlation_id: str | None) -> None:
         if not self.base_url:
             raise S2Unavailable("S2_BASE_URL is not set")
-        headers = {"Idempotency-Key": account_id}  # a retry with the same key is harmless for S2
+        headers = dict(headers)
         if correlation_id:
             headers["X-Correlation-ID"] = correlation_id
         try:
-            response = httpx.post(
-                f"{self.base_url}/api/v1/accounts",
-                json={"account_id": account_id},
-                headers=headers,
-                timeout=self.timeout,
-            )
-        except Exception as error:
-            # S2 is never vital for opening an account (timeout, refused connection, bad URL, ...)
+            response = httpx.request(method, f"{self.base_url}{path}", json=body, headers=headers, timeout=self.timeout)
+        except Exception as error:  # timeout, refused connection, bad URL, ...: S2 is never vital for S1
             raise S2Unavailable(f"{type(error).__name__}: {error}") from error
         if response.status_code not in (200, 201, 204):
             raise S2Unavailable(f"S2 answered {response.status_code}")
