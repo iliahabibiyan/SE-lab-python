@@ -225,8 +225,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Planned - change the status of an account
-         * @description Only ADMIN or compliance officer. The change does not touch the other accounts of the owner.
+         * Change the status of an account
+         * @description Only staff (ADMIN, MANAGER, OFFICER). The change does not touch the other accounts of the owner or the owner.
          *     After the status is saved, S1 tells S2 with a boolean (`active`).
          */
         patch: operations["updateAccountStatus"];

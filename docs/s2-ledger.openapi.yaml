@@ -1,0 +1,192 @@
+openapi: 3.1.0
+info:
+  title: S2 (Ledger) - the calls S1 makes to S2 (stub contract)
+  version: 1.0.0
+  description: Both calls of S1 to S2 in one file, so that one Prism stub can answer them. The separate agreed contracts
+    are s2-account-created.openapi.yaml and s2-account-status-changed.openapi.yaml.
+servers:
+- url: http://localhost:8082
+  description: S2 on a developer machine
+paths:
+  /api/v1/accounts:
+    post:
+      tags:
+      - accounts
+      operationId: registerCreatedAccount
+      summary: S1 tells S2 that a bank account was created
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountCreated'
+            example:
+              account_id: 0192a7e4-6b1d-7c3e-9a41-2f5d8e0b7c11
+      responses:
+        '204':
+          description: S2 knows the account now (also returned when it already knew it).
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          $ref: '#/components/responses/IdempotencyKeyReused'
+  /api/v1/accounts/{account_id}/status:
+    patch:
+      tags:
+      - accounts
+      operationId: updateAccountStatus
+      summary: S1 tells S2 that the status of an account changed
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: account_id
+        in: path
+        required: true
+        description: Id of the account (the one S1 sent when the account was created).
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountStatusChanged'
+            examples:
+              deactivated:
+                summary: Account became INACTIVE or BLOCKED in S1
+                value:
+                  active: false
+              activated:
+                summary: Account became ACTIVE in S1
+                value:
+                  active: true
+      responses:
+        '204':
+          description: S2 stored the new status.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+components:
+  parameters:
+    CorrelationId:
+      name: X-Correlation-ID
+      in: header
+      required: false
+      description: Passed on from the request that opened the account (GEN-08).
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Same key and same body give the same answer; same key with another body gives 409 (GEN-07).
+      schema:
+        type: string
+  schemas:
+    AccountStatusChanged:
+      type: object
+      required:
+      - active
+      additionalProperties: false
+      properties:
+        active:
+          type: boolean
+          description: true = ACTIVE in S1; false = INACTIVE or BLOCKED in S1.
+    Problem:
+      type: object
+      description: RFC 9457 problem details (GEN-06).
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+        detail:
+          type: string
+        correlation_id:
+          type:
+          - string
+          - 'null'
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    AccountCreated:
+      type: object
+      required:
+      - account_id
+      additionalProperties: false
+      properties:
+        account_id:
+          type: string
+          format: uuid
+          description: Id of the new account in S1 (the same id is used by S2 and S3).
+  headers:
+    CorrelationId:
+      description: The correlation id of this request.
+      schema:
+        type: string
+  responses:
+    ValidationError:
+      description: Missing or malformed `account_id`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.labbank.example/validation-error
+            title: Validation error
+            status: 400
+            code: VALIDATION_ERROR
+            detail: Invalid or incomplete input
+            correlation_id: 0192a7e5-3b0d-7c55-9a51-0c7e2b1d8f40
+    AccountNotFound:
+      description: S2 does not know this account (the "account created" notification was not received yet).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.labbank.example/not-found
+            title: Not found
+            status: 404
+            code: NOT_FOUND
+            detail: Account not found
+            correlation_id: 0192a7e5-3b0d-7c55-9a51-0c7e2b1d8f40
+    IdempotencyKeyReused:
+      description: The same Idempotency-Key was used with a different body.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://errors.labbank.example/idempotency-key-reused
+            title: Idempotency key reused
+            status: 409
+            code: IDEMPOTENCY_KEY_REUSED
+            detail: This key was already used with a different request body
+            correlation_id: 0192a7e5-3b0d-7c55-9a51-0c7e2b1d8f40
