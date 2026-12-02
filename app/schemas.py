@@ -190,3 +190,34 @@ class TransferLimitUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     amount: StrictInt = Field(ge=0, le=1_000_000_000_000)  # StrictInt: 5.5, "10" and true are refused
+
+
+class TransferCheckRequest(BaseModel):
+    """Request body of POST /api/v1/accounts/transfer-check (S3 asks before it moves money)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_sheba: str = Field(pattern=r"^IR[0-9]{24}$")
+    destination_sheba: str = Field(pattern=r"^IR[0-9]{24}$")
+
+    @field_validator("source_sheba", "destination_sheba", mode="before")
+    @classmethod
+    def clean_sheba(cls, v):
+        return normalize_digits(v).upper() if isinstance(v, str) else v
+
+
+class SourceAccountInfo(BaseModel):
+    account_id: UUID
+    active: bool
+    limit: MoneyResponse
+
+
+class DestinationAccountInfo(BaseModel):
+    found: bool
+    account_id: UUID | None = None
+    active: bool | None = None
+
+
+class TransferCheckResult(BaseModel):
+    source: SourceAccountInfo
+    destination: DestinationAccountInfo

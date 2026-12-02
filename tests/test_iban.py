@@ -1,6 +1,6 @@
 import pytest
 
-from app.iban import BANK_CODE, build_sheba, check_digits, generate_sheba, is_valid_sheba
+from app.iban import BANK_CODE, build_sheba, check_digits, generate_sheba, is_labbank_sheba, is_valid_sheba
 
 
 def test_known_shebas():
@@ -56,3 +56,9 @@ def test_invalid_shebas(sheba):
 def test_build_sheba_needs_exactly_19_digits(account_number):
     with pytest.raises(ValueError):
         build_sheba(account_number)
+
+
+def test_labbank_and_external_shebas():
+    assert is_labbank_sheba(build_sheba("0000000000000000001"))
+    assert not is_labbank_sheba("IR120170000000000000000033")  # bank code 017
+    assert not is_labbank_sheba("IR12")

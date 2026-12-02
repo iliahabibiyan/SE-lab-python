@@ -31,3 +31,8 @@ def generate_sheba() -> str:
     """A new Sheba with a random account number (the database refuses a duplicate; the caller retries)."""
     account_number = f"{secrets.randbelow(10**ACCOUNT_NUMBER_DIGITS):0{ACCOUNT_NUMBER_DIGITS}d}"
     return build_sheba(account_number)
+
+
+def is_labbank_sheba(sheba: str) -> bool:
+    """True when the bank code (digits 5 to 7) is the code of LabBank; other codes belong to external banks."""
+    return sheba[4:7] == BANK_CODE
