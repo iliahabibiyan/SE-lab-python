@@ -56,3 +56,26 @@ def test_any_unexpected_client_error_is_reported_as_unavailable():
     respx.post(URL).mock(side_effect=RuntimeError("boom"))
     with pytest.raises(S2Unavailable):
         HttpS2Client(BASE).account_created(ACCOUNT_ID)
+
+
+@respx.mock
+def test_account_status_changed_is_sent_as_the_contract_says():
+    route = respx.patch(f"{BASE}/api/v1/accounts/{ACCOUNT_ID}/status").mock(return_value=httpx.Response(204))
+    HttpS2Client(BASE).account_status_changed(ACCOUNT_ID, False, "corr-2")
+    request = route.calls.last.request
+    assert json.loads(request.content) == {"active": False}
+    assert request.headers["X-Correlation-ID"] == "corr-2"
+    assert "Idempotency-Key" not in request.headers  # a PATCH with an absolute value is idempotent already
+
+
+@respx.mock
+@pytest.mark.parametrize("status", [400, 404, 500, 503])
+def test_status_change_error_answers_are_reported_as_unavailable(status):
+    respx.patch(f"{BASE}/api/v1/accounts/{ACCOUNT_ID}/status").mock(return_value=httpx.Response(status))
+    with pytest.raises(S2Unavailable):
+        HttpS2Client(BASE).account_status_changed(ACCOUNT_ID, True)
+
+
+def test_status_change_without_base_url_is_reported_as_unavailable():
+    with pytest.raises(S2Unavailable):
+        HttpS2Client(None).account_status_changed(ACCOUNT_ID, True)

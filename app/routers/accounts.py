@@ -15,7 +15,14 @@ from app.errors import ApiError
 from app.iban import generate_sheba, is_valid_sheba
 from app.models import Account, User
 from app.permissions import STAFF_ROLES, ensure_can_open_account
-from app.schemas import AccountCreate, AccountListResponse, AccountResponse, MoneyResponse, TransferLimitUpdate
+from app.schemas import (
+    AccountCreate,
+    AccountListResponse,
+    AccountResponse,
+    AccountStatusUpdate,
+    MoneyResponse,
+    TransferLimitUpdate,
+)
 from app.validators import normalize_digits
 
 router = APIRouter(prefix="/api/v1/accounts", tags=["accounts"])
@@ -157,3 +164,56 @@ def set_transfer_limit(
     account.transfer_limit = body.amount
     db.commit()
     return MoneyResponse(amount=account.transfer_limit)
+
+
+@router.patch("/{account_id}/status", response_model=AccountResponse)
+def set_account_status(
+    account_id: UUID,
+    body: AccountStatusUpdate,
+    request: Request,
+    current_user: User = Depends(require_staff),  # only ADMIN, MANAGER and OFFICER
+    db: Session = Depends(get_db),
+    s2: S2Client = Depends(get_s2_client),
+):
+    """US8: change the status of ONE account. The owner and his other accounts are not touched."""
+    # with_for_update locks the row (PostgreSQL): parallel changes of one account run one after the other
+    account = db.get(Account, str(account_id), with_for_update=True)
+    if account is None:
+        raise ApiError(404, "NOT_FOUND", ACCOUNT_NOT_FOUND)
+    if account.status == body.status:
+        return account  # nothing to change, nothing to tell S2
+
+    old_status = account.status
+    account.status = body.status
+    db.commit()
+    db.refresh(account)
+    logger.info(
+        json.dumps(
+            {
+                "level": "INFO",
+                "service": "S1-ACC",
+                "event": "account_status_changed",
+                "account_id": account.id,
+                "old_status": old_status,
+                "new_status": account.status,
+                "changed_by": current_user.id,
+                "correlation_id": request.state.correlation_id,
+            }
+        )
+    )
+    try:
+        s2.account_status_changed(account.id, account.status == "ACTIVE", request.state.correlation_id)
+    except S2Unavailable as error:  # S2 must not undo a status change that is saved
+        logger.warning(
+            json.dumps(
+                {
+                    "level": "WARNING",
+                    "service": "S1-ACC",
+                    "event": "s2_unavailable",
+                    "correlation_id": request.state.correlation_id,
+                    "account_id": account.id,
+                    "error": str(error),
+                }
+            )
+        )
+    return account
