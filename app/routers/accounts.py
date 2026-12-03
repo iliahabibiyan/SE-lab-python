@@ -202,6 +202,13 @@ def set_account_status(
 
     old_status = account.status
     account.status = body.status
+    add_event(
+        db,
+        "AccountStatusChanged",
+        account.id,
+        {"account_id": account.id, "user_id": account.user_id, "old_status": old_status, "new_status": body.status},
+        request.state.correlation_id,
+    )
     db.commit()
     db.refresh(account)
     logger.info(

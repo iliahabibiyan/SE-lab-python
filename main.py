@@ -14,18 +14,22 @@ from app.middleware import correlation_middleware
 from app.routers import accounts, auth, transfer_check, users
 from app.seed import seed_demo_data
 from app.tokens import get_secret
+from app.events import start_outbox_relay
 
 
-@asynccontextmanager
 async def lifespan(app: FastAPI):
-    get_secret()
     run_migrations()
     if os.getenv("SEED_DATA") == "1":  # demo data (docker-compose turns it on)
         seed_demo_data()
-    yield
+    relay = start_outbox_relay()  # None when RABBITMQ_URL is not set
+    try:
+        yield
+    finally:
+        if relay:
+            relay.stop()
 
 
-app = FastAPI(title="S1 - Customer & Account Management", version="0.8.0", redirect_slashes=False, lifespan=lifespan)
+app = FastAPI(title="S1 - Customer & Account Management", version="0.9.0", redirect_slashes=False, lifespan=lifespan)
 app.middleware("http")(correlation_middleware)
 app.add_middleware(
     CORSMiddleware,
