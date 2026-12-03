@@ -25,6 +25,8 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       MAX_ACCOUNTS_PER_USER: ${MAX_ACCOUNTS_PER_USER:-5}
       S2_BASE_URL: ${S2_BASE_URL-http://s2:8082}
+      LEDGER_TIMEOUT_MS: ${LEDGER_TIMEOUT_MS:-1000}
+      LEDGER_TOTAL_MS: ${LEDGER_TOTAL_MS:-4000}
     ports:
       - "${S1_PORT:-8081}:8081"
     healthcheck:
