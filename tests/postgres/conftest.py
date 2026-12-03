@@ -28,6 +28,7 @@ def pg_engine():
 def pg_session_factory(pg_engine):
     yield sessionmaker(bind=pg_engine, autoflush=False)
     with pg_engine.begin() as conn:
+        conn.execute(text("DELETE FROM idempotency_keys"))
         conn.execute(text("DELETE FROM accounts"))
         conn.execute(text("DELETE FROM users"))
 

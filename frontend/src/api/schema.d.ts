@@ -563,6 +563,11 @@ export interface components {
     parameters: {
         /** @description Id of the user. */
         UserId: string;
+        /**
+         * @description Same key and same body give the first answer again (header `Idempotent-Replay: true`).
+         *     Same key with another body gives 409 `IDEMPOTENCY_KEY_REUSED`. Only successful answers are remembered.
+         */
+        IdempotencyKey: string;
         /** @description Id of the account. */
         AccountId: string;
         /** @description Page size. */
@@ -700,7 +705,13 @@ export interface operations {
     registerUser: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description Same key and same body give the first answer again (header `Idempotent-Replay: true`).
+                 *     Same key with another body gives 409 `IDEMPOTENCY_KEY_REUSED`. Only successful answers are remembered.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -870,7 +881,13 @@ export interface operations {
     createAccount: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description Same key and same body give the first answer again (header `Idempotent-Replay: true`).
+                 *     Same key with another body gives 409 `IDEMPOTENCY_KEY_REUSED`. Only successful answers are remembered.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
