@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.errors import ApiError
+from app.idempotency import find_saved_answer, fingerprint_of, remember_answer
 from app.models import User
 from app.permissions import ensure_can_edit_user, ensure_can_view_user, is_admin, require_status_manager
 from app.schemas import UserCreate, UserListResponse, UserResponse, UserStatusUpdate, UserUpdate
@@ -23,18 +24,39 @@ DUPLICATE_NATIONAL_CODE = "National code already exists"
 
 
 @router.post("", response_model=UserResponse, status_code=201)
-def register_user(body: UserCreate, db: Session = Depends(get_db)):
-    """US1: register a new user. Status is ACTIVE by default."""
+def register_user(
+    body: UserCreate,
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key", min_length=1, max_length=255),
+    db: Session = Depends(get_db),
+):
+    """US1: register a new user. Status is ACTIVE by default.
+
+    With an Idempotency-Key a repeated request gets the first answer again (header Idempotent-Replay: true).
+    """
+    scope = "POST /api/v1/users"
+    fingerprint = fingerprint_of(body.model_dump(mode="json"))
+    if idempotency_key and (saved := find_saved_answer(db, scope, idempotency_key, fingerprint)):
+        return saved
+
     exists = db.scalar(select(User.id).where(User.national_code == body.national_code))
     if exists:
+        # the first request with this key may have finished a moment ago: then its answer is the answer
+        if idempotency_key and (saved := find_saved_answer(db, scope, idempotency_key, fingerprint)):
+            return saved
         raise ApiError(409, "CONFLICT", DUPLICATE_NATIONAL_CODE)
 
     user = User(**body.model_dump(exclude={"password"}), password_hash=hash_password(body.password))
     db.add(user)
     try:
+        db.flush()  # the id of the user is created here
+        if idempotency_key:
+            answer = UserResponse.model_validate(user).model_dump(mode="json")
+            remember_answer(db, scope, idempotency_key, fingerprint, 201, answer)
         db.commit()
-    except IntegrityError:  # two requests with the same national code at the same time
+    except IntegrityError:  # two requests at the same time: the same national code or the same key
         db.rollback()
+        if idempotency_key and (saved := find_saved_answer(db, scope, idempotency_key, fingerprint)):
+            return saved
         raise ApiError(409, "CONFLICT", DUPLICATE_NATIONAL_CODE) from None
     db.refresh(user)
     return user
