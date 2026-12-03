@@ -1,7 +1,6 @@
 """S1 - Customer & Account Management service."""
 
 import os
-from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,11 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db, run_migrations
 from app.errors import ApiError, register_error_handlers
+from app.events import start_outbox_relay
 from app.middleware import correlation_middleware
 from app.routers import accounts, auth, transfer_check, users
 from app.seed import seed_demo_data
-from app.tokens import get_secret
-from app.events import start_outbox_relay
 
 
 async def lifespan(app: FastAPI):
