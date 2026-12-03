@@ -42,7 +42,8 @@ class HttpS2Client:
     """Calls S2 (contracts: account created, account status changed). The address comes from S2_BASE_URL.
 
     Policy (docs/resilience.md): one try takes at most LEDGER_TIMEOUT_MS, all tries together at most LEDGER_TOTAL_MS,
-    at most 3 tries, only a temporary problem is tried again, with a random wait that doubles (up to 200 ms, then 400 ms).
+    at most 3 tries, only a temporary problem is tried again, with a random wait that doubles
+    (up to 200 ms, then 400 ms).
     """
 
     def __init__(self, base_url: str | None, timeout: float | None = None, total: float | None = None):

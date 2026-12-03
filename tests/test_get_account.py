@@ -29,6 +29,7 @@ def test_get_account_success(client):
         "sheba_number": SHEBA,
         "status": "ACTIVE",
         "account_type": "CURRENT",
+        "currency": "IRR",
     }
 
 

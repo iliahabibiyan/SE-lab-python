@@ -395,6 +395,7 @@ paths:
                     sheba_number: IR740990000000000000000001
                     status: ACTIVE
                     account_type: CURRENT
+                    currency: IRR
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
@@ -828,7 +829,7 @@ components:
       enum: [CURRENT, SAVINGS, DEPOSIT]
     Account:
       type: object
-      required: [id, user_id, sheba_number, status, account_type]
+      required: [id, user_id, sheba_number, status, account_type, currency]
       properties:
         id:
           type: string
@@ -843,12 +844,17 @@ components:
           $ref: '#/components/schemas/AccountStatus'
         account_type:
           $ref: '#/components/schemas/AccountType'
+        currency:
+          type: string
+          enum: [IRR]
+          description: ISO 4217 code of the currency of the account (GEN-03).
       examples:
         - id: 0192a7e4-6b1d-7c3e-9a41-2f5d8e0b7c11
           user_id: 0192a7e4-0000-7000-8000-000000000001
           sheba_number: IR740990000000000000000001
           status: ACTIVE
           account_type: CURRENT
+          currency: IRR
     AccountCreate:
       type: object
       required: [user_id]
