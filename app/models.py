@@ -36,6 +36,7 @@ class Account(Base):
     status: Mapped[str] = mapped_column(String(10), default="ACTIVE")  # ACTIVE, INACTIVE or BLOCKED
     account_type: Mapped[str] = mapped_column(String(10), default="CURRENT")  # CURRENT, SAVINGS or DEPOSIT
     transfer_limit: Mapped[int] = mapped_column(BigInteger, default=DEFAULT_TRANSFER_LIMIT)  # Rial (GEN-03)
+    currency: Mapped[str] = mapped_column(String(3), default="IRR")  # ISO 4217 (GEN-03)
 
 
 class IdempotencyKey(Base):

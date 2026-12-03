@@ -85,6 +85,7 @@ API requests for Bruno are in `tests-api/` (open the folder in Bruno, choose the
 | `S2_BASE_URL` | `http://s2:8082` (the stub) in Compose | address of S2; empty means S2 is not told about new accounts |
 | `LOG_LEVEL` | INFO | log level |
 | `S1_PORT`, `FRONTEND_PORT`, `DB_HOST_PORT` | 8081, 8080, 5432 | published ports (Compose only) |
+| `LEDGER_TIMEOUT_MS` / `LEDGER_TOTAL_MS` | 1000 / 4000 | time of one try and of all tries of a call to S2 (milliseconds) |
 
 ## Database migrations
 Migrations are Alembic revisions in `alembic/versions` (`0001` to `0008`). The service runs `alembic upgrade head` at start, so a new database is created by starting the service.

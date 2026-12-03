@@ -49,6 +49,7 @@ def test_customer_finds_his_account_by_sheba(client):
                 "sheba_number": SHEBA_A,
                 "status": "ACTIVE",
                 "account_type": "CURRENT",
+                "currency": "IRR",
             }
         ],
         "next_cursor": None,

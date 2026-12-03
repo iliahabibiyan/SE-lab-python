@@ -1,11 +1,29 @@
+import json
+import logging
 import os
+import random
+import time
 from typing import Protocol
 
 import httpx
 
+logger = logging.getLogger("labbank")
+
+MAX_ATTEMPTS = 3
+RETRY_STATUSES = {429, 502, 503, 504}  # a temporary problem of S2; every other 4xx means the request itself is wrong
+
 
 class S2Unavailable(Exception):
     """S2 did not answer in time, answered with an error, or its address is not configured."""
+
+    def __init__(self, message: str, timed_out: bool = False):
+        super().__init__(message)
+        self.timed_out = timed_out
+
+    @property
+    def http_status(self) -> int:
+        """The answer S1 gives when it must pass this failure on: 504 UPSTREAM_TIMEOUT or 503 SERVICE_UNAVAILABLE."""
+        return 504 if self.timed_out else 503
 
 
 class S2Client(Protocol):
@@ -16,15 +34,26 @@ class S2Client(Protocol):
     def account_status_changed(self, account_id: str, active: bool, correlation_id: str | None = None) -> None: ...
 
 
-class HttpS2Client:
-    """Calls S2 (contracts: account created, account status changed). The base URL comes from S2_BASE_URL."""
+def _pause(seconds: float) -> None:
+    time.sleep(seconds)  # a function of its own, so that the tests can skip the waiting
 
-    def __init__(self, base_url: str | None, timeout: float = 2.0):
+
+class HttpS2Client:
+    """Calls S2 (contracts: account created, account status changed). The address comes from S2_BASE_URL.
+
+    Policy (docs/resilience.md): one try takes at most LEDGER_TIMEOUT_MS, all tries together at most LEDGER_TOTAL_MS,
+    at most 3 tries, only a temporary problem is tried again, with a random wait that doubles
+    (up to 200 ms, then 400 ms).
+    """
+
+    def __init__(self, base_url: str | None, timeout: float | None = None, total: float | None = None):
         self.base_url = (base_url or "").rstrip("/")
-        self.timeout = timeout
+        self.timeout = timeout if timeout is not None else int(os.getenv("LEDGER_TIMEOUT_MS", "1000")) / 1000
+        self.total = total if total is not None else int(os.getenv("LEDGER_TOTAL_MS", "4000")) / 1000
 
     def account_created(self, account_id: str, correlation_id: str | None = None) -> None:
-        headers = {"Idempotency-Key": account_id}  # a retry with the same key is harmless for S2
+        # POST is tried again only because S2 accepts the key; it is made once and is the same in every try
+        headers = {"Idempotency-Key": account_id}
         self._send("POST", "/api/v1/accounts", {"account_id": account_id}, headers, correlation_id)
 
     def account_status_changed(self, account_id: str, active: bool, correlation_id: str | None = None) -> None:
@@ -37,12 +66,52 @@ class HttpS2Client:
         headers = dict(headers)
         if correlation_id:
             headers["X-Correlation-ID"] = correlation_id
-        try:
-            response = httpx.request(method, f"{self.base_url}{path}", json=body, headers=headers, timeout=self.timeout)
-        except Exception as error:  # timeout, refused connection, bad URL, ...: S2 is never vital for S1
-            raise S2Unavailable(f"{type(error).__name__}: {error}") from error
-        if response.status_code not in (200, 201, 204):
-            raise S2Unavailable(f"S2 answered {response.status_code}")
+        target = f"S2 {method} {path}"
+        started = time.monotonic()
+        result = "no attempt"
+        attempt = 0
+        while attempt < MAX_ATTEMPTS:
+            time_left = self.total - (time.monotonic() - started)
+            if time_left <= 0:
+                break
+            attempt += 1
+            retry = True
+            try:
+                response = httpx.request(
+                    method, f"{self.base_url}{path}", json=body, headers=headers, timeout=min(self.timeout, time_left)
+                )
+                result = str(response.status_code)
+                retry = response.status_code in RETRY_STATUSES
+                done = response.status_code in (200, 201, 204)
+            except httpx.TimeoutException:
+                result, done = "timeout", False
+            except httpx.TransportError:  # refused or reset connection
+                result, done = "connection_error", False
+            except Exception as error:  # a bad address and the like: trying again does not help
+                result, done, retry = type(error).__name__, False, False
+            self._log(target, attempt, result, correlation_id)
+            if done:
+                return
+            if not retry or attempt == MAX_ATTEMPTS:
+                break
+            _pause(random.uniform(0, 0.2 * 2 ** (attempt - 1)))
+        raise S2Unavailable(f"{target} failed after {attempt} attempt(s): {result}", timed_out=result == "timeout")
+
+    @staticmethod
+    def _log(target: str, attempt: int, result: str, correlation_id: str | None) -> None:
+        logger.info(
+            json.dumps(
+                {
+                    "level": "INFO",
+                    "service": "S1-ACC",
+                    "event": "outbound_call",
+                    "target": target,
+                    "attempt": attempt,
+                    "result": result,
+                    "correlation_id": correlation_id,
+                }
+            )
+        )
 
 
 def get_s2_client() -> S2Client:

@@ -172,6 +172,7 @@ class AccountResponse(BaseModel):
     sheba_number: str
     status: str
     account_type: str
+    currency: str
 
 
 class AccountListResponse(BaseModel):

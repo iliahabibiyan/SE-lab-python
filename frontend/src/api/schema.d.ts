@@ -382,7 +382,8 @@ export interface components {
          *       "user_id": "0192a7e4-0000-7000-8000-000000000001",
          *       "sheba_number": "IR740990000000000000000001",
          *       "status": "ACTIVE",
-         *       "account_type": "CURRENT"
+         *       "account_type": "CURRENT",
+         *       "currency": "IRR"
          *     }
          */
         Account: {
@@ -396,6 +397,11 @@ export interface components {
             sheba_number: components["schemas"]["Sheba"];
             status: components["schemas"]["AccountStatus"];
             account_type: components["schemas"]["AccountType"];
+            /**
+             * @description ISO 4217 code of the currency of the account (GEN-03).
+             * @enum {string}
+             */
+            currency: "IRR";
         };
         AccountCreate: {
             /** Format: uuid */
