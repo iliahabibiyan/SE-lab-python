@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, ForeignKey, Integer, String
+from sqlalchemy import BigInteger, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -36,3 +36,15 @@ class Account(Base):
     status: Mapped[str] = mapped_column(String(10), default="ACTIVE")  # ACTIVE, INACTIVE or BLOCKED
     account_type: Mapped[str] = mapped_column(String(10), default="CURRENT")  # CURRENT, SAVINGS or DEPOSIT
     transfer_limit: Mapped[int] = mapped_column(BigInteger, default=DEFAULT_TRANSFER_LIMIT)  # Rial (GEN-03)
+
+
+class IdempotencyKey(Base):
+    """The first successful answer of a request that came with an Idempotency-Key (GEN-07)."""
+
+    __tablename__ = "idempotency_keys"
+
+    scope: Mapped[str] = mapped_column(String(200), primary_key=True)  # the endpoint, and the caller if there is one
+    idempotency_key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    request_hash: Mapped[str] = mapped_column(String(64))  # keyed hash of the body: another body is another request
+    status_code: Mapped[int] = mapped_column(Integer)
+    response_body: Mapped[str] = mapped_column(Text)
