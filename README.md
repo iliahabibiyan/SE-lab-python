@@ -26,12 +26,13 @@ With `SEED_DATA=1` (the Compose default) the service creates this data at start;
 
 | Kind | National code / id | Notes |
 | --- | --- | --- |
+| Admin user | `1000000001` | role `ADMIN`, password `Str0ng-pass1` (development only) |
 | User | `3740681241` | password `Str0ng-pass1` |
 | User | `6907366258` | password `Str0ng-pass1` |
 | ACTIVE account | `0192a7e4-6b1d-7c3e-9a41-2f5d8e0b7c11` | Sheba `IR740990000000000000000001` |
 | BLOCKED account | `0192a7e5-1c2d-7a90-8b33-4d6e9f0a1b22` | Sheba `IR470990000000000000000002` |
 
-Roles (`USER`, `ADMIN`, `MANAGER`, `OFFICER`) are set in the database, for example:
+The demo admin exists so that the admin requests can be tried without SQL. Other roles (`MANAGER`, `OFFICER`) are set in the database, for example:
 ```bash
 docker compose exec db psql -U labbank -d s1_accounts -c "update users set role = 'ADMIN' where national_code = '3740681241';"
 ```

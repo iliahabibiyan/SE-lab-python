@@ -1,8 +1,8 @@
 from app.database import SessionLocal
 from app.models import Account
-from app.seed import ACCOUNTS, seed_demo_data
+from app.seed import ACCOUNTS, DEMO_PASSWORD, USERS, seed_demo_data
 from tests.fake_s2 import FakeS2Client
-from tests.helpers import register_user
+from tests.helpers import auth_header, login, register_user
 
 URL = "/api/v1/accounts"
 SHEBA = "IR740990000000000000000001"
@@ -84,3 +84,13 @@ def test_seed_does_not_call_s2_when_it_is_not_configured(client, monkeypatch):
     monkeypatch.setattr("app.seed.get_s2_client", lambda: fake)
     seed_demo_data()
     assert fake.calls == []
+
+
+def test_seed_creates_an_admin_who_can_log_in(client):
+    seed_demo_data()
+    admins = [user for user in USERS if user.get("role") == "ADMIN"]
+    assert len(admins) == 1
+    tokens = login(client, national_code=admins[0]["national_code"], password=DEMO_PASSWORD)
+    assert tokens.status_code == 200
+    me = client.get("/api/v1/auth/me", headers=auth_header(tokens.json()["access_token"]))
+    assert me.json()["role"] == "ADMIN"

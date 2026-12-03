@@ -38,6 +38,16 @@ USERS = [
         "address": "Tehran, Valiasr St., No. 20",
         "postal_code": "1946813561",
     },
+    {
+        "id": "0192a7e4-0000-7000-8000-000000000003",
+        "national_code": "1000000001",
+        "name": "Admin Demo",
+        "birth_date": date(1990, 1, 1),
+        "phone_number": "09125550000",
+        "address": "Tehran, Admin St., No. 1",
+        "postal_code": "1593656789",
+        "role": "ADMIN",  # so that the admin requests can be tried without SQL
+    },
 ]
 
 ACCOUNTS = [
