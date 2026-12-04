@@ -49,3 +49,15 @@ class IdempotencyKey(Base):
     request_hash: Mapped[str] = mapped_column(String(64))  # keyed hash of the body: another body is another request
     status_code: Mapped[int] = mapped_column(Integer)
     response_body: Mapped[str] = mapped_column(Text)
+
+
+class OutboxEvent(Base):
+    """An event saved together with the change it describes; the relay sends it to RabbitMQ afterwards."""
+
+    __tablename__ = "outbox"
+
+    event_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    routing_key: Mapped[str] = mapped_column(String(100))
+    payload: Mapped[str] = mapped_column(Text)  # the whole envelope as JSON
+    created_at: Mapped[datetime]
+    published_at: Mapped[datetime | None] = mapped_column(default=None)  # empty while the event is waiting

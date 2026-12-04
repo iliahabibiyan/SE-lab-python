@@ -86,6 +86,8 @@ API requests for Bruno are in `tests-api/` (open the folder in Bruno, choose the
 | `LOG_LEVEL` | INFO | log level |
 | `S1_PORT`, `FRONTEND_PORT`, `DB_HOST_PORT` | 8081, 8080, 5432 | published ports (Compose only) |
 | `LEDGER_TIMEOUT_MS` / `LEDGER_TOTAL_MS` | 1000 / 4000 | time of one try and of all tries of a call to S2 (milliseconds) |
+| `RABBITMQ_URL` | set by Compose | address of RabbitMQ; empty means the events stay in the outbox |
+| `RABBITMQ_TIMEOUT_MS` / `OUTBOX_INTERVAL_SECONDS` | 2000 / 0.5 | timeout of the broker and wait between two rounds of the relay |
 
 ## Database migrations
 Migrations are Alembic revisions in `alembic/versions` (`0001` to `0008`). The service runs `alembic upgrade head` at start, so a new database is created by starting the service.
@@ -100,3 +102,6 @@ A merged revision is never edited: add a new one. After the new revision is merg
 - `.github/workflows/ci.yml` runs on every pull request: `backend` (ruff, tests on SQLite and a real PostgreSQL, coverage, image build), `frontend` (eslint, build, generated api types up to date) and `contract` (redocly lint).
 - Before a pull request: `ruff check . && ruff format --check . && pytest`.
 - Release: change `version` in `main.py`, merge, then `git tag v0.8.0 && git push origin v0.8.0`. `.github/workflows/release.yml` builds the image once and pushes `ghcr.io/<owner>/labbank-account:0.8.0` and `:sha-<short sha>`; the digest is in the run summary. Make the package public in GitHub (Packages, Package settings).
+
+## Events
+S1 publishes `AccountStatusChanged` when the status of an account changes. The event is written to the table `outbox` by the same commit as the change; a relay in the service sends it to the exchange `labbank.events` (topic, routing key `account.AccountStatusChanged`). The RabbitMQ management page is at http://localhost:15672.

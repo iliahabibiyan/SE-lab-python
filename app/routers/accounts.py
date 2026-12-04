@@ -12,6 +12,7 @@ from app.clients.s2_client import S2Client, S2Unavailable, get_s2_client
 from app.database import get_db
 from app.dependencies import get_current_user, require_roles
 from app.errors import ApiError
+from app.events import add_event
 from app.iban import generate_sheba, is_valid_sheba
 from app.idempotency import find_saved_answer, fingerprint_of, remember_answer
 from app.models import Account, User
@@ -202,6 +203,13 @@ def set_account_status(
 
     old_status = account.status
     account.status = body.status
+    add_event(
+        db,
+        "AccountStatusChanged",
+        account.id,
+        {"account_id": account.id, "user_id": account.user_id, "old_status": old_status, "new_status": body.status},
+        request.state.correlation_id,
+    )
     db.commit()
     db.refresh(account)
     logger.info(
