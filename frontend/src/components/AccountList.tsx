@@ -24,7 +24,11 @@ export function AccountList({ token, refreshKey }: Props) {
     <section className="card">
       <h2>My accounts</h2>
       {result === null && <p>Loading...</p>}
-      {result !== null && !result.ok && <p className="notice notice-unknown">Could not load the accounts: {result.reason}</p>}
+      {result !== null && !result.ok && (
+        <p className="notice notice-unknown">
+          Could not load the accounts: {"reason" in result ? String(result.reason) : "unknown error"}
+        </p>
+      )}
       {result !== null && result.ok && result.items.length === 0 && <p>No accounts yet.</p>}
       {result !== null && result.ok && result.items.length > 0 && (
         <table>

@@ -19,7 +19,7 @@ export function LoginForm({ onLoggedIn }: Props) {
     if (result.ok) {
       onLoggedIn(result.token);
     } else {
-      setMessage(result.detail);
+      setMessage("detail" in result && typeof result.detail === "string" ? result.detail : "Login failed");
     }
   }
 
