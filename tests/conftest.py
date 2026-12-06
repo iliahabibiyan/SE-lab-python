@@ -23,3 +23,9 @@ def client():
         conn.execute(text("DELETE FROM outbox"))
         conn.execute(text("DELETE FROM accounts"))  # accounts point to users: delete them first
         conn.execute(text("DELETE FROM users"))
+
+
+@pytest.fixture(autouse=True)
+def no_waiting_between_tries(monkeypatch):
+    """The S2 client waits a little between two tries (backoff); the tests do not need to wait."""
+    monkeypatch.setattr("app.clients.s2_client._pause", lambda seconds: None)

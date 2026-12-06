@@ -49,9 +49,3 @@ def pg_client(pg_session_factory):
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.pop(get_db, None)
-
-
-@pytest.fixture(autouse=True)
-def no_waiting_between_tries(monkeypatch):
-    """The S2 client waits a little between two tries (backoff); the tests do not need to wait."""
-    monkeypatch.setattr("app.clients.s2_client._pause", lambda seconds: None)
