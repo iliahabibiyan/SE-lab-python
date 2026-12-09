@@ -67,7 +67,7 @@ export interface paths {
         };
         /**
          * List or search users
-         * @description A normal user only sees his own record; an ADMIN sees everybody.
+         * @description A normal user only sees his own record; staff (ADMIN, MANAGER, OFFICER) see everybody.
          *     Results are ordered by id.
          */
         get: operations["listUsers"];
@@ -95,7 +95,7 @@ export interface paths {
         };
         /**
          * Profile of a user
-         * @description A user can read his own profile; an ADMIN can read any profile. A normal user gets 403 for any
+         * @description A user can read his own profile; staff (ADMIN, MANAGER, OFFICER) can read any profile. A normal user gets 403 for any
          *     other id, even when the id does not exist.
          */
         get: operations["getUser"];
