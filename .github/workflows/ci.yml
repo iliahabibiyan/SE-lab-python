@@ -56,6 +56,8 @@ jobs:
       - run: npm ci
       - name: Lint
         run: npm run lint
+      - name: Component tests
+        run: npm test
       - name: Build (type check and bundle)
         run: npm run build
       - name: Generated api types must be up to date with the contract
