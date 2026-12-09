@@ -12,7 +12,7 @@ from app.dependencies import get_current_user
 from app.errors import ApiError
 from app.idempotency import find_saved_answer, fingerprint_of, remember_answer
 from app.models import User
-from app.permissions import ensure_can_edit_user, ensure_can_view_user, is_admin, require_status_manager
+from app.permissions import STAFF_ROLES, ensure_can_edit_user, ensure_can_view_user, require_status_manager
 from app.schemas import UserCreate, UserListResponse, UserResponse, UserStatusUpdate, UserUpdate
 from app.security import hash_password
 from app.validators import is_valid_national_code, normalize_digits
@@ -86,7 +86,7 @@ def search_users(
     if cursor:
         query = query.where(User.id > cursor)
 
-    if not is_admin(current_user):  # a normal user can only "see" his own record
+    if current_user.role not in STAFF_ROLES:  # a normal user can only "see" his own record
         query = query.where(User.id == current_user.id)
 
     rows = db.scalars(query).all()
