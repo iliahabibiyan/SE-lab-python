@@ -18,8 +18,8 @@ def is_admin(user: User) -> bool:
 
 
 def ensure_can_view_user(current_user: User, target_user_id: str) -> None:
-    """Rule of US3: everybody can see his own profile; only an ADMIN can see other profiles."""
-    if current_user.id != target_user_id and not is_admin(current_user):
+    """Rule of US3: everybody can see his own profile; staff (ADMIN, MANAGER, OFFICER) can see other profiles."""
+    if current_user.id != target_user_id and current_user.role not in STAFF_ROLES:
         raise ApiError(403, "FORBIDDEN", "You are not allowed to view this profile")
 
 

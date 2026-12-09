@@ -135,7 +135,7 @@ paths:
       operationId: listUsers
       summary: List or search users
       description: |
-        A normal user only sees his own record; an ADMIN sees everybody.
+        A normal user only sees his own record; staff (ADMIN, MANAGER, OFFICER) see everybody.
         Results are ordered by id.
       security:
         - bearerAuth: []
@@ -171,7 +171,7 @@ paths:
       operationId: getUser
       summary: Profile of a user
       description: |
-        A user can read his own profile; an ADMIN can read any profile. A normal user gets 403 for any
+        A user can read his own profile; staff (ADMIN, MANAGER, OFFICER) can read any profile. A normal user gets 403 for any
         other id, even when the id does not exist.
       security:
         - bearerAuth: []

@@ -8,9 +8,13 @@ import { OpenAccountForm } from "./components/OpenAccountForm";
 import { ProfileView } from "./components/ProfileView";
 import { RegisterForm } from "./components/RegisterForm";
 import { ServiceStatus } from "./components/ServiceStatus";
+import { ShebaSearch } from "./components/ShebaSearch";
+import { StaffConsole } from "./components/StaffConsole";
 import "./styles.css";
 
-type Tab = "accounts" | "profile";
+type Tab = "accounts" | "profile" | "staff";
+
+const STAFF_ROLES: string[] = ["ADMIN", "MANAGER", "OFFICER"];
 
 export default function App() {
   const [token, setTokenState] = useState<string | null>(getToken);
@@ -85,6 +89,11 @@ export default function App() {
             <button type="button" aria-pressed={tab === "profile"} onClick={() => setTab("profile")}>
               Profile
             </button>
+            {STAFF_ROLES.includes(me.role) && (
+              <button type="button" aria-pressed={tab === "staff"} onClick={() => setTab("staff")}>
+                Staff
+              </button>
+            )}
           </nav>
           {tab === "accounts" && (
             <>
@@ -94,10 +103,12 @@ export default function App() {
                 onSessionExpired={logOut}
                 onCheckAccounts={() => setRefreshKey((value) => value + 1)}
               />
-              <AccountList token={token} refreshKey={refreshKey} />
+              <AccountList token={token} userId={me.id} refreshKey={refreshKey} onSessionExpired={logOut} />
+              <ShebaSearch token={token} onSessionExpired={logOut} />
             </>
           )}
           {tab === "profile" && <ProfileView token={token} userId={me.id} onSessionExpired={logOut} />}
+          {tab === "staff" && <StaffConsole token={token} onSessionExpired={logOut} />}
         </>
       )}
       <ServiceStatus />
