@@ -52,6 +52,7 @@ cd frontend
 npm install
 npm run dev        # http://localhost:5173, forwards /api, /health and /ready to port 8081
 npm run gen:api    # regenerate src/api/schema.d.ts after the contract changed
+npm test           # component tests (Vitest and Testing Library)
 ```
 
 ## Tests
