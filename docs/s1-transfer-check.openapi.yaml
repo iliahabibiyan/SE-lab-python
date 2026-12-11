@@ -17,8 +17,9 @@ info:
     `active` is `true` only when the account status is ACTIVE and its owner is ACTIVE.
     The source `limit` is the transfer limit of the source account (GEN-03 money object, IRR).
 
-    Assumptions to confirm with S3: account numbers are Sheba (`IR` + 24 digits); the token is the customer
-    access token issued by S1 login, and "valid" means: signature and expiry are fine AND its user owns the source account.
+    Account numbers are Sheba (`IR` + 24 digits). The token is the customer access token issued by S1 login (S3 only
+    forwards it; its format is described at `bearerAuth` below), and "valid" means: signature, expiry and type are fine,
+    it was not revoked, AND its user owns the source account.
 servers:
   - url: http://localhost:8081
     description: S1 on a developer machine
@@ -97,8 +98,28 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: |
-        Access token of the customer (issued by `POST /api/v1/auth/login`). It is read only after the
-        source account was found (see the order of the checks).
+        The access token that `POST /api/v1/auth/login` (or `POST /api/v1/auth/refresh`) returns, sent as
+        `Authorization: Bearer <token>`.
+
+        **Only S1 reads this token.** Other services (for example S3) pass it on unchanged; they never verify, decode
+        or store it. S1 checks it and answers `401 UNAUTHORIZED` when it is not good.
+
+        Format (so that nobody has to guess):
+        - Signed JWT, algorithm `HS256`, with a secret that only S1 knows (`JWT_SECRET`). There is no JWKS endpoint, no
+          public key and no key id: a token can be checked only by S1.
+        - Claims: `sub` = the id of the user (a UUID v7 as a string, the same value as `User.id`), `type` = `access`
+          (`refresh` for a refresh token, which is refused where an access token is needed), `ver` = the token version
+          of the user, `iat` and `exp` = seconds since 1970 (UTC). There is no `iss`, no `aud`, and no role or scope:
+          the role of the user is read from the database at every request.
+        - Lifetime: access token 15 minutes, refresh token 7 days (`ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS`).
+          The client refreshes with `POST /auth/refresh`; a service never does.
+        - Revocation: blocking or deactivating a user makes all his tokens invalid at once (`ver` grows). The next call
+          with such a token gets `401`.
+        - Key rotation: there is none. To change the secret, S1 is restarted with a new `JWT_SECRET`; all tokens become
+          invalid and the users log in again.
+        - Clock: only S1 checks `exp`, with its own clock, so the clocks of other services do not matter.
+
+        It is read only after the source account was found (see the order of the checks).
   parameters:
     CorrelationId:
       name: X-Correlation-ID
