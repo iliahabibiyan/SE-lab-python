@@ -12,7 +12,9 @@ from tests.helpers import NATIONAL_CODE, auth_header, login, valid_payload
 
 pytestmark = pytest.mark.postgres
 
-REPEAT = int(os.getenv("CONCURRENCY_REPEAT", "20"))  # every scenario is run this many times (a race shows only sometimes)
+REPEAT = int(
+    os.getenv("CONCURRENCY_REPEAT", "20")
+)  # every scenario is run this many times (a race shows only sometimes)
 WORKERS = 10
 
 
@@ -36,11 +38,14 @@ def count_active(session_factory, user_id: str) -> int:
 
 
 def reset_accounts(session_factory, user_id: str, active: int, blocked: int = 0) -> list[str]:
-    """Delete the accounts of the user and insert `active` ACTIVE and `blocked` BLOCKED ones. Returns the blocked ids."""
+    """Delete the accounts of the user and insert `active` ACTIVE and `blocked` BLOCKED ones.
+    Returns the blocked ids.""" 
     with session_factory() as db:
         db.execute(text("DELETE FROM accounts WHERE user_id = :id"), {"id": user_id})
         statuses = ["ACTIVE"] * active + ["BLOCKED"] * blocked
-        accounts = [Account(user_id=user_id, sheba_number=build_sheba(f"{n:019d}"), status=s) for n, s in enumerate(statuses)]
+        accounts = [
+            Account(user_id=user_id, sheba_number=build_sheba(f"{n:019d}"), status=s) for n, s in enumerate(statuses)
+        ]
         db.add_all(accounts)
         db.commit()
         return [a.id for a in accounts if a.status == "BLOCKED"]
