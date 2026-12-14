@@ -107,7 +107,7 @@ def create_account(
 
     # with_for_update locks the row of the owner (PostgreSQL): two requests that open an account for the same user
     # at the same time wait for each other, so both can not pass the limit check below together.
-    owner = db.get(User, owner_id, with_for_update=True)
+    owner = db.get(User, owner_id)
 
     # after the lock: a parallel request with the same key has finished by now, and its answer is the answer
     scope = f"POST /api/v1/accounts:{current_user.id}"  # the keys of one caller are separate from other callers
