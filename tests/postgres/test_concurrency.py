@@ -39,7 +39,7 @@ def count_active(session_factory, user_id: str) -> int:
 
 def reset_accounts(session_factory, user_id: str, active: int, blocked: int = 0) -> list[str]:
     """Delete the accounts of the user and insert `active` ACTIVE and `blocked` BLOCKED ones.
-    Returns the blocked ids.""" 
+    Returns the blocked ids."""
     with session_factory() as db:
         db.execute(text("DELETE FROM accounts WHERE user_id = :id"), {"id": user_id})
         statuses = ["ACTIVE"] * active + ["BLOCKED"] * blocked
