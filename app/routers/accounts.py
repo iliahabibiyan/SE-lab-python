@@ -38,6 +38,13 @@ ACCOUNT_NOT_FOUND = "Account not found"
 USER_NOT_FOUND = "User not found"
 
 
+def count_active_accounts(db: Session, owner_id: str) -> int:
+    """ACC-BR-03: a customer has at most MAX_ACCOUNTS_PER_USER ACTIVE accounts (the others do not count)."""
+    return db.scalar(
+        select(func.count()).select_from(Account).where(Account.user_id == owner_id, Account.status == "ACTIVE")
+    )
+
+
 @router.get("", response_model=AccountListResponse)
 def list_accounts(
     sheba_number: str | None = Query(None, description="exact Sheba number"),
@@ -113,9 +120,8 @@ def create_account(
     if owner.status != "ACTIVE":
         raise ApiError(400, "USER_NOT_ACTIVE", "The owner of the account must be an ACTIVE user")
 
-    accounts_of_owner = db.scalar(select(func.count()).select_from(Account).where(Account.user_id == owner_id))
-    if accounts_of_owner >= MAX_ACCOUNTS_PER_USER:
-        raise ApiError(409, "CONFLICT", f"A user can have at most {MAX_ACCOUNTS_PER_USER} accounts")
+    if count_active_accounts(db, owner_id) >= MAX_ACCOUNTS_PER_USER:
+        raise ApiError(409, "CONFLICT", f"A user can have at most {MAX_ACCOUNTS_PER_USER} active accounts")
 
     for _ in range(5):  # a Sheba collision is practically impossible, but the database would refuse it
         account = Account(user_id=owner_id, sheba_number=generate_sheba(), account_type=body.account_type)
@@ -194,12 +200,16 @@ def set_account_status(
     s2: S2Client = Depends(get_s2_client),
 ):
     """US8: change the status of ONE account. The owner and his other accounts are not touched."""
-    # with_for_update locks the row (PostgreSQL): parallel changes of one account run one after the other
-    account = db.get(Account, str(account_id), with_for_update=True)
+    # Locks, always in this order: the owner row first, then the account row (create_account locks only the owner).
+    account = db.get(Account, str(account_id))  # a plain read, only to learn who the owner is
     if account is None:
         raise ApiError(404, "NOT_FOUND", ACCOUNT_NOT_FOUND)
+    db.get(User, account.user_id, with_for_update=True)  # the cap is checked under the lock of the owner
+    account = db.get(Account, str(account_id), with_for_update=True, populate_existing=True)  # locked and fresh
     if account.status == body.status:
         return account  # nothing to change, nothing to tell S2
+    if body.status == "ACTIVE" and count_active_accounts(db, account.user_id) >= MAX_ACCOUNTS_PER_USER:
+        raise ApiError(409, "CONFLICT", f"A user can have at most {MAX_ACCOUNTS_PER_USER} active accounts")
 
     old_status = account.status
     account.status = body.status
