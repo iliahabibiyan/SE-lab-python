@@ -27,7 +27,7 @@ async def lifespan(app: FastAPI):
             relay.stop()
 
 
-app = FastAPI(title="S1 - Customer & Account Management", version="0.9.0", redirect_slashes=False, lifespan=lifespan)
+app = FastAPI(title="S1 - Customer & Account Management", version="0.10.0", redirect_slashes=False, lifespan=lifespan)
 app.middleware("http")(correlation_middleware)
 app.add_middleware(
     CORSMiddleware,
