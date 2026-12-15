@@ -10,7 +10,5 @@
 | ۴ | قرارداد، ADR و فرانت | `pdf/session-04.pdf` | [adr/0001](../adr/0001-auth-bcrypt-jwt-validation.md)، [diagrams](../diagrams/sequence-diagrams.md) |
 | ۵ | تست | `pdf/session-05.pdf` | [test-matrix.md](../test-matrix.md) |
 | ۶ | رفع باگ (قفل ورود) | — | [session-06.md](session-06.md) |
-| ۷ | Docker و Compose | `pdf/session-07.pdf` *(فایلش را اضافه کنید)* | — |
-| ۸ | CI و انتشار | `pdf/session-08.pdf` *(فایلش را اضافه کنید)* | — |
 | ۹ | پایایی، Idempotency و رخداد | `pdf/session-09.pdf` | [session-09.md](session-09.md) |
 | ۱۰ | هم‌زمانی | — | [session-10.md](session-10.md) |
