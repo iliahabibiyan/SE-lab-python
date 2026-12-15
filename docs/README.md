@@ -1,0 +1,18 @@
+# مستندات S1 (Customer & Account Management)
+
+| فایل / پوشه | چیست |
+|---|---|
+| [system-overview.md](system-overview.md) | معرفی کامل: نقش‌ها، انواع حساب، قابلیت‌ها و روند کار |
+| [user-stories.md](user-stories.md) | استوری‌ها و تسک‌ها و وضعیت هر کدام |
+| [service-communications.md](service-communications.md) | ارتباط S1 با S2، S3، RabbitMQ و بقیه |
+| [access-control.md](access-control.md) | قواعد دسترسی و دلیلشان |
+| [test-matrix.md](test-matrix.md) | ماتریس تست |
+| [resilience.md](resilience.md) | سیاست Timeout و Retry و رخدادها |
+| [concurrency.md](concurrency.md) | بخش‌های بحرانی و هم‌زمانی |
+| [adr/](adr/) | تصمیم‌های معماری (ADR) |
+| [events/](events/) | مستند رخدادهای منتشرشده |
+| [diagrams/](diagrams/) | دیاگرام‌های توالی |
+| [contracts/](contracts/) | قراردادهای OpenAPI بین S1 و همسایه‌ها |
+| [reports/](reports/) | گزارش جلسات |
+
+قرارداد اصلی API خود S1 در `../openapi/account.yaml` است.
