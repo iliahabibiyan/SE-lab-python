@@ -1,7 +1,7 @@
 # BUG_FIXED_SESSION06.md
 
 - سرویس و اعضای تیم: S1-ACC (مدیریت مشتری و حساب) | مسیح مهدوی نیا/محمدرضا رضویان/ ایلیا حبیبیان فرد
-- مخزن تمرین: [[لینک مخزن LabBank-S1-Session06](https://github.com/AUT-SE1/LabBank-S1-Session06)]
+- مخزن تمرین: [لینک مخزن LabBank-S1-Session06](https://github.com/AUT-SE1/LabBank-S1-Session06)
 
 ## رفتار اشتباه و علت اصلی
 

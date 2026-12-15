@@ -65,7 +65,7 @@ services:
     image: stoplight/prism:5
     command: mock -h 0.0.0.0 -p 8082 /contracts/s2-ledger.openapi.yaml
     volumes:
-      - ./docs/s2-ledger.openapi.yaml:/contracts/s2-ledger.openapi.yaml:ro
+      - ./docs/contracts/s2-ledger.openapi.yaml:/contracts/s2-ledger.openapi.yaml:ro
 
 
   s1-2:

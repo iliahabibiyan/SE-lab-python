@@ -17,7 +17,7 @@ docker compose up --build
 | Frontend (nginx) | http://localhost:8080 |
 | PostgreSQL (from your machine only) | 127.0.0.1:5432 |
 
-`compose.yaml` also starts a stub of S2 (Prism, made from `docs/s2-account-created.openapi.yaml`), so S1 runs alone; `.env.example` has a development-only `JWT_SECRET`, so `cp .env.example .env` is enough. Use your own random secret outside development.
+`compose.yaml` also starts a stub of S2 (Prism, made from `docs/contracts/s2-ledger.openapi.yaml`), so S1 runs alone; `.env.example` has a development-only `JWT_SECRET`, so `cp .env.example .env` is enough. Use your own random secret outside development.
 
 `docker compose down` keeps the data (volume `s1_pgdata`). `docker compose down -v` deletes it.
 

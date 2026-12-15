@@ -175,7 +175,7 @@ export interface paths {
          * Check the source and destination account of a transfer (S3)
          * @description Order of the checks: source account exists (else 404) -> token is valid for the source account (else 401)
          *     -> destination account (`destination.found` is false when it is not a LabBank account).
-         *     Details: `docs/s1-transfer-check.openapi.yaml`.
+         *     Details: `docs/contracts/s1-transfer-check.openapi.yaml`.
          */
         post: operations["checkTransferAccounts"];
         delete?: never;
