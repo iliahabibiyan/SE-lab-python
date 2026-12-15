@@ -20,7 +20,7 @@ flowchart LR
 
 | مصرف‌کننده | Endpoint | احراز هویت | قرارداد | کاربرد |
 |---|---|---|---|---|
-| **S3** (پرداخت) | `POST /api/v1/accounts/transfer-check` | سرآیند `Authorization: Bearer <توکن مشتری>` که S3 فقط عبور می‌دهد | `docs/s1-transfer-check.openapi.yaml` (تگ `contract-v1`) | قبل از جابه‌جایی پول: آیا مبدأ وجود دارد، متعلق به همین مشتری و فعال است، سقفش چقدر است، و مقصد (فقط اگر شبای LabBank با کد `099` باشد) وجود دارد و فعال است؟ |
+| **S3** (پرداخت) | `POST /api/v1/accounts/transfer-check` | سرآیند `Authorization: Bearer <توکن مشتری>` که S3 فقط عبور می‌دهد | `docs/contracts/s1-transfer-check.openapi.yaml` (تگ `contract-v1`) | قبل از جابه‌جایی پول: آیا مبدأ وجود دارد، متعلق به همین مشتری و فعال است، سقفش چقدر است، و مقصد (فقط اگر شبای LabBank با کد `099` باشد) وجود دارد و فعال است؟ |
 | **S2** و سرویس‌های داخلی | `GET /api/v1/accounts/{account_id}` | **ندارد** | `openapi/account.yaml` | شناسه‌ی مالک، شبا، وضعیت، نوع و ارز حساب |
 | فرانت | همه‌ی `/api/v1/*` | JWT | `openapi/account.yaml` | رابط کاربری (از طریق nginx روی `/api`) |
 | همه | `GET /health`، `GET /ready` | ندارد | GEN-10 | سلامت و آمادگی (پایگاه‌داده) |
@@ -33,12 +33,12 @@ flowchart LR
 
 | مقصد | Endpoint | زمان | رفتار در خرابی | قرارداد |
 |---|---|---|---|---|
-| **S2** | `POST /api/v1/accounts` با بدنه‌ی `{account_id}` و `Idempotency-Key = شناسه‌ی حساب`، پاسخ `204` | بعد از Commit افتتاح حساب | حداکثر ۳ تلاش؛ Timeout هر تلاش ۱ ثانیه، کل ۴ ثانیه (`LEDGER_TIMEOUT_MS`، `LEDGER_TOTAL_MS`)؛ فقط برای Timeout، خطای اتصال، `429/502/503/504`. اگر شکست بخورد لاگ `s2_unavailable` می‌نویسد و باز هم `201` می‌دهد | `docs/s2-account-created.openapi.yaml` |
-| **S2** | `PATCH /api/v1/accounts/{id}/status` با بدنه‌ی `{"active": true/false}` | بعد از Commit تغییر وضعیت حساب | مثل بالا؛ مقدار مطلق است پس تکرارش بی‌خطر است | `docs/s2-account-status-changed.openapi.yaml` |
+| **S2** | `POST /api/v1/accounts` با بدنه‌ی `{account_id}` و `Idempotency-Key = شناسه‌ی حساب`، پاسخ `204` | بعد از Commit افتتاح حساب | حداکثر ۳ تلاش؛ Timeout هر تلاش ۱ ثانیه، کل ۴ ثانیه (`LEDGER_TIMEOUT_MS`، `LEDGER_TOTAL_MS`)؛ فقط برای Timeout، خطای اتصال، `429/502/503/504`. اگر شکست بخورد لاگ `s2_unavailable` می‌نویسد و باز هم `201` می‌دهد | `docs/contracts/s2-account-created.openapi.yaml` |
+| **S2** | `PATCH /api/v1/accounts/{id}/status` با بدنه‌ی `{"active": true/false}` | بعد از Commit تغییر وضعیت حساب | مثل بالا؛ مقدار مطلق است پس تکرارش بی‌خطر است | `docs/contracts/s2-account-status-changed.openapi.yaml` |
 | **RabbitMQ** | Exchange پایدار `labbank.events` (topic)، کلید `account.AccountStatusChanged` | رخداد در همان تراکنش تغییر وضعیت در جدول `outbox` نوشته می‌شود و Relay هر ۰٫۵ ثانیه می‌فرستد | رخداد در `outbox` می‌ماند تا Broker برگردد؛ تحویل «حداقل یک‌بار» است | `docs/events/account-status-changed.md` |
 | **S6** | پرس‌وجوی مغایرت‌های باز یک حساب | — | **پیاده نشده** (در سند Should بود) | — |
 
-`docs/s2-ledger.openapi.yaml` فقط ترکیب دو قرارداد بالا در یک فایل است تا Stub (Prism) در Docker Compose هر دو را جواب دهد.
+`docs/contracts/s2-ledger.openapi.yaml` فقط ترکیب دو قرارداد بالا در یک فایل است تا Stub (Prism) در Docker Compose هر دو را جواب دهد.
 
 ## ۳. سرویس‌هایی که ارتباط مستقیم ندارند
 - **S4 (ریسک):** مستقیم با S1 حرف نمی‌زند؛ اطلاعات حساب را از S3 می‌گیرد.
