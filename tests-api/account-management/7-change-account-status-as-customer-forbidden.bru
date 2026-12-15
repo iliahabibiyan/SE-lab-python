@@ -1,0 +1,33 @@
+meta {
+  name: Change account status - a customer is refused
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/login
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "national_code": "3740681241",
+    "password": "Str0ng-pass1"
+  }
+}
+
+script:post-response {
+  bru.setVar("aliToken", res.body.access_token);
+}
+
+tests {
+  // step 1 of 2: log in as the demo customer Ali; the next request tries to change a status with his token
+  test("200 OK and an access token", function () {
+    expect(res.status).to.equal(200);
+  });
+}

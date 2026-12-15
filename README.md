@@ -1,108 +1,135 @@
-# S1 - Customer & Account Management (LabBank)
+# S1 — Customer & Account Management (LabBank)
 
-Service S1 (ACC1-S) of the LabBank project: customers, login with JWT, user profiles and bank accounts with Sheba numbers.
-Python 3.12, FastAPI, PostgreSQL. The API contract is `openapi/account.yaml`.
+سرویس **S1 (ACC1-S)** پروژه‌ی LabBank: ثبت‌نام و ورود مشتری (JWT)، پروفایل، حساب بانکی با شبا، وضعیت و سقف انتقال هر حساب، و پیش‌بررسی انتقال برای S3.
+**Python 3.12 · FastAPI · PostgreSQL · Alembic · RabbitMQ · React + Vite.** قرارداد API: [`openapi/account.yaml`](openapi/account.yaml).
 
-## Quick start (Docker)
+| عضو تیم | شماره‌ی دانشجویی | GitHub |
+|---|---|---|
+| مسیح مهدوی‌نیا | ۴۰۳۳۱۴۲۸ | `masih-mn` |
+| محمدرضا رضویان | ۴۰۳۳۱۰۶۵ | `mreza127` |
+| ایلیا حبیبیان‌فرد | ۴۰۳۳۱۴۱۰ | `iliahabibiyan` |
+
+برای فهمیدن سرویس از [`docs/system-overview.md`](docs/system-overview.md) شروع کنید.
+
+## اجرای سریع (Docker)
 ```bash
 cp .env.example .env
-python -c "import secrets; print(secrets.token_urlsafe(48))"   # put the result in .env as JWT_SECRET
 docker compose up --build
 ```
+`.env.example` یک `JWT_SECRET` مخصوص توسعه دارد؛ بیرون از توسعه مقدار تصادفی خودتان را بگذارید:
+`python -c "import secrets; print(secrets.token_urlsafe(48))"`
 
-| What | URL |
-| --- | --- |
-| Service (API) | http://localhost:8081 |
+| چه | آدرس |
+|---|---|
+| API | http://localhost:8081 |
 | Swagger UI | http://localhost:8081/docs |
-| Frontend (nginx) | http://localhost:8080 |
-| PostgreSQL (from your machine only) | 127.0.0.1:5432 |
+| فرانت‌اند (nginx) | http://localhost:8080 |
+| RabbitMQ (رابط مدیریت؛ کاربر و رمز `labbank`) | http://localhost:15672 |
+| PostgreSQL (فقط از همین دستگاه) | 127.0.0.1:5432 |
 
-`compose.yaml` also starts a stub of S2 (Prism, made from `docs/contracts/s2-ledger.openapi.yaml`), so S1 runs alone; `.env.example` has a development-only `JWT_SECRET`, so `cp .env.example .env` is enough. Use your own random secret outside development.
+همراه S1، یک **Stub از S2** (Prism، ساخته‌شده از `docs/contracts/s2-ledger.openapi.yaml`) بالا می‌آید تا S1 تنها هم کار کند.
+`docker compose down` داده را نگه می‌دارد؛ `docker compose down -v` پاک می‌کند. برای تست دو نمونه از سرویس: `docker compose --profile two-instances up -d` (نمونه‌ی دوم روی `9081`).
 
-`docker compose down` keeps the data (volume `s1_pgdata`). `docker compose down -v` deletes it.
+## داده‌ی دمو (`SEED_DATA=1`، پیش‌فرض Compose)
+| چه | مقدار |
+|---|---|
+| ADMIN | کد ملی `1000000001` |
+| کاربر ۱ (Ali) | `3740681241` |
+| کاربر ۲ (Sara) | `6907366258` |
+| رمز همه (فقط توسعه) | `Str0ng-pass1` |
+| حساب ACTIVE | `0192a7e4-6b1d-7c3e-9a41-2f5d8e0b7c11` — شبا `IR740990000000000000000001` |
+| حساب BLOCKED | `0192a7e5-1c2d-7a90-8b33-4d6e9f0a1b22` — شبا `IR470990000000000000000002` |
 
-## Demo data
-With `SEED_DATA=1` (the Compose default) the service creates this data at start; running it again does nothing new.
-
-| Kind | National code / id | Notes |
-| --- | --- | --- |
-| Admin user | `1000000001` | role `ADMIN`, password `Str0ng-pass1` (development only) |
-| User | `3740681241` | password `Str0ng-pass1` |
-| User | `6907366258` | password `Str0ng-pass1` |
-| ACTIVE account | `0192a7e4-6b1d-7c3e-9a41-2f5d8e0b7c11` | Sheba `IR740990000000000000000001` |
-| BLOCKED account | `0192a7e5-1c2d-7a90-8b33-4d6e9f0a1b22` | Sheba `IR470990000000000000000002` |
-
-The demo admin exists so that the admin requests can be tried without SQL. Other roles (`MANAGER`, `OFFICER`) are set in the database, for example:
+نقش‌های `MANAGER` و `OFFICER` مستقیم در دیتابیس تنظیم می‌شوند:
 ```bash
-docker compose exec db psql -U labbank -d s1_accounts -c "update users set role = 'ADMIN' where national_code = '3740681241';"
+docker compose exec db psql -U labbank -d s1_accounts -c "update users set role = 'MANAGER' where national_code = '3740681241';"
 ```
 
-## Run without Docker
+## برای تیم همسایه (S3)
+| مورد | مقدار |
+|---|---|
+| Endpoint | `POST /api/v1/accounts/transfer-check` با `Authorization: Bearer <توکن مشتری>` |
+| قرارداد | [`docs/contracts/s1-transfer-check.openapi.yaml`](docs/contracts/s1-transfer-check.openapi.yaml) (تگ `contract-v1`) |
+| پورت | `8081` بعد از `docker compose up --build -d` |
+| شناسه‌های Seed | جدول داده‌ی دمو بالا؛ توکن با `POST /api/v1/auth/login` گرفته می‌شود |
+| تست‌ها | `tests/test_transfer_check.py` (موفق و خطا) |
+
+ترتیب بررسی: مبدأ ناموجود ← `404`؛ توکن نامعتبر یا مالک دیگر ← `401`؛ مقصد ناموجود ← `200` با `destination.found=false`.
+
+## اجرا بدون Docker
 ```bash
 docker compose up -d db
-python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
+python -m venv .venv && . .venv/bin/activate        # ویندوز: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-JWT_SECRET=<a-random-value-of-16-or-more-characters> python -m uvicorn main:app --port 8081
+JWT_SECRET=<حداقل-۱۶-کاراکتر> python -m uvicorn main:app --port 8081
 ```
-The default `DATABASE_URL` matches `.env.example`.
 
-## Frontend
+## فرانت‌اند
 ```bash
 cd frontend
 npm install
-npm run dev        # http://localhost:5173, forwards /api, /health and /ready to port 8081
-npm run gen:api    # regenerate src/api/schema.d.ts after the contract changed
-npm test           # component tests (Vitest and Testing Library)
+npm run dev        # http://localhost:5173 ؛ /api، /health و /ready به 8081 فرستاده می‌شوند
+npm run gen:api    # بعد از تغییر قرارداد، src/api/schema.d.ts را دوباره بسازید
+npm test           # تست کامپوننت (Vitest + Testing Library)
 ```
 
-## Tests
+## تست
 ```bash
 pip install -r requirements-dev.txt
-pytest                                                      # all tests
-pytest tests/test_login.py::test_login_success_returns_jwt -v   # one test
+pytest                                   # همه‌ی تست‌ها
+pytest tests/test_login.py::test_login_success_returns_jwt -v   # یک تست
+pytest --cov --cov-report=term-missing   # پوشش (خط و شاخه)
+pytest -m postgres                       # فقط تست‌های روی PostgreSQL واقعی (Testcontainers؛ Docker لازم است)
+pytest -m "not postgres"                 # بقیه (روی SQLite موقت)
 ```
-Most tests use a temporary SQLite database, so PostgreSQL is not needed.
+`tests/test_contract_conformance.py` پاسخ‌ها را با `openapi/account.yaml` می‌سنجد. درخواست‌های Bruno در `tests-api/` هستند (پوشه را در Bruno باز کنید، محیط `local`، Run Collection).
 
+## تنظیمات (متغیرهای محیطی)
+| متغیر | پیش‌فرض | معنی |
+|---|---|---|
+| `DATABASE_URL` | PostgreSQL محلی | اتصال دیتابیس |
+| `JWT_SECRET` | مقدار توسعه در `.env.example` | کلید امضا، حداقل ۱۶ کاراکتر |
+| `ACCESS_TOKEN_MINUTES` / `REFRESH_TOKEN_DAYS` | 15 / 7 | عمر توکن‌ها |
+| `MAX_FAILED_LOGIN_ATTEMPTS` / `LOGIN_LOCK_MINUTES` | 5 / 15 | قفل ورود |
+| `MAX_ACCOUNTS_PER_USER` | 5 | حداکثر حساب **فعال** هر کاربر |
+| `BCRYPT_ROUNDS` | 12 | هزینه‌ی هش رمز |
+| `CORS_ORIGINS` | سرور توسعه‌ی Vite | مبدأهای مجاز مرورگر |
+| `SEED_DATA` | 1 در Compose | ساخت داده‌ی دمو |
+| `S2_BASE_URL` | `http://s2:8082` (Stub) | آدرس S2؛ خالی یعنی S2 خبر نمی‌شود |
+| `LEDGER_TIMEOUT_MS` / `LEDGER_TOTAL_MS` | 1000 / 4000 | زمان یک تلاش و کل تلاش‌ها برای S2 |
+| `RABBITMQ_URL` | در Compose تنظیم است | آدرس RabbitMQ؛ خالی یعنی رخدادها در `outbox` می‌مانند |
+| `RABBITMQ_TIMEOUT_MS` / `OUTBOX_INTERVAL_SECONDS` | 2000 / 0.5 | Timeout Broker و فاصله‌ی دور Relay |
+| `LOG_LEVEL` | INFO | سطح لاگ |
+| `S1_PORT`، `FRONTEND_PORT`، `DB_HOST_PORT`، `RABBITMQ_PORT`، `RABBITMQ_UI_PORT` | 8081، 8080، 5432، 5672، 15672 | پورت‌های منتشرشده (فقط Compose) |
+
+## مایگریشن دیتابیس
+مایگریشن‌ها در `alembic/versions` هستند (`0001` تا `0012`) و سرویس هنگام شروع `alembic upgrade head` را اجرا می‌کند.
 ```bash
-pytest --cov --cov-report=term-missing   # coverage of app/ (line and branch, see .coveragerc)
-pytest -m postgres                       # only the tests on a real PostgreSQL (Testcontainers, Docker must run)
-pytest -m "not postgres"                 # everything else
-```
-The PostgreSQL tests start `postgres:16-alpine` and are skipped when Docker is not available.
-`tests/test_contract_conformance.py` checks the answers of the API against `openapi/account.yaml`.
-API requests for Bruno are in `tests-api/` (open the folder in Bruno, choose the `local` environment, Run Collection).
-
-## Configuration
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `DATABASE_URL` | local PostgreSQL | database connection |
-| `JWT_SECRET` | dev value in `.env.example` | signing key, at least 16 characters (use your own outside development) |
-| `ACCESS_TOKEN_MINUTES` / `REFRESH_TOKEN_DAYS` | 15 / 7 | token lifetimes |
-| `MAX_FAILED_LOGIN_ATTEMPTS` / `LOGIN_LOCK_MINUTES` | 5 / 15 | login lock |
-| `MAX_ACCOUNTS_PER_USER` | 5 | accounts one user may have |
-| `BCRYPT_ROUNDS` | 12 | password hashing cost |
-| `CORS_ORIGINS` | the Vite dev server | allowed browser origins |
-| `SEED_DATA` | 1 in Compose | create the demo data |
-| `S2_BASE_URL` | `http://s2:8082` (the stub) in Compose | address of S2; empty means S2 is not told about new accounts |
-| `LOG_LEVEL` | INFO | log level |
-| `S1_PORT`, `FRONTEND_PORT`, `DB_HOST_PORT` | 8081, 8080, 5432 | published ports (Compose only) |
-| `LEDGER_TIMEOUT_MS` / `LEDGER_TOTAL_MS` | 1000 / 4000 | time of one try and of all tries of a call to S2 (milliseconds) |
-| `RABBITMQ_URL` | set by Compose | address of RabbitMQ; empty means the events stay in the outbox |
-| `RABBITMQ_TIMEOUT_MS` / `OUTBOX_INTERVAL_SECONDS` | 2000 / 0.5 | timeout of the broker and wait between two rounds of the relay |
-
-## Database migrations
-Migrations are Alembic revisions in `alembic/versions` (`0001` to `0008`). The service runs `alembic upgrade head` at start, so a new database is created by starting the service.
-```bash
-alembic upgrade head                                    # by hand (DATABASE_URL points to the database)
-alembic revision -m "add something" --rev-id 0009       # new revision; write upgrade() and downgrade()
+alembic upgrade head
+alembic revision -m "add something" --rev-id 0013     # نسخه‌ی بعدی؛ upgrade() و downgrade() را بنویسید
 alembic downgrade -1
 ```
-A merged revision is never edited: add a new one. After the new revision is merged, add its checksum to `FROZEN` in `tests/test_migrations.py` (python -c "import hashlib,pathlib; p=pathlib.Path('alembic/versions/0009_<name>.py'); print(hashlib.sha256(p.read_text(encoding='utf-8').replace('\r\n','\n').strip().encode()).hexdigest())"). A database created before Alembic is marked automatically; nothing is lost.
+مایگریشن مرج‌شده هرگز ویرایش نمی‌شود. بعد از مرج، هش فایل جدید را به `FROZEN` در `tests/test_migrations.py` اضافه کنید:
+`python -c "import hashlib,pathlib; p=pathlib.Path('alembic/versions/0013_<name>.py'); print(hashlib.sha256(p.read_text(encoding='utf-8').replace('\r\n','\n').strip().encode()).hexdigest())"`
 
-## CI and releases
-- `.github/workflows/ci.yml` runs on every pull request: `backend` (ruff, tests on SQLite and a real PostgreSQL, coverage, image build), `frontend` (eslint, build, generated api types up to date) and `contract` (redocly lint).
-- Before a pull request: `ruff check . && ruff format --check . && pytest`.
-- Release: change `version` in `main.py`, merge, then `git tag v0.8.0 && git push origin v0.8.0`. `.github/workflows/release.yml` builds the image once and pushes `ghcr.io/<owner>/labbank-account:0.8.0` and `:sha-<short sha>`; the digest is in the run summary. Make the package public in GitHub (Packages, Package settings).
+## رخدادها
+S1 رخداد `AccountStatusChanged` را وقتی وضعیت یک حساب عوض می‌شود با الگوی Transactional Outbox روی Exchange پایدار `labbank.events` (کلید `account.AccountStatusChanged`) منتشر می‌کند. جزئیات: [`docs/events/account-status-changed.md`](docs/events/account-status-changed.md).
 
-## Events
-S1 publishes `AccountStatusChanged` when the status of an account changes. The event is written to the table `outbox` by the same commit as the change; a relay in the service sends it to the exchange `labbank.events` (topic, routing key `account.AccountStatusChanged`). The RabbitMQ management page is at http://localhost:15672.
+## CI و انتشار
+- `.github/workflows/ci.yml` روی هر PR: `backend` (ruff، تست روی SQLite و PostgreSQL واقعی، پوشش، ساخت Image)، `frontend` (eslint، تست، build، به‌روز بودن تایپ‌های API) و `contract` (redocly lint).
+- پیش از PR: `ruff check . && ruff format --check . && pytest`.
+- انتشار: `version` را در `main.py` عوض کنید، مرج کنید، سپس `git tag vX.Y.Z && git push origin vX.Y.Z`. `release.yml` Image را یک‌بار می‌سازد و روی `ghcr.io/<owner>/labbank-account:X.Y.Z` می‌گذارد؛ Digest در خلاصه‌ی اجرا است. سپس خط `ACCOUNT_IMAGE` را با PR در `labbank-platform` عوض کنید.
+
+## ساختار مخزن
+```
+app/               کد سرویس (routers، clients، events، models، schemas، …)
+alembic/           مایگریشن‌ها
+openapi/           قرارداد API خود S1 (account.yaml)
+docs/              مستندات (system-overview، user-stories، ADR، رخدادها، گزارش‌ها، قراردادهای همسایه)
+tests/             تست‌های pytest (tests/postgres روی PostgreSQL واقعی)
+tests-api/         درخواست‌های Bruno
+frontend/          React + Vite + TypeScript (+ Dockerfile و nginx.conf)
+scripts/           ابزار کمکی (verify_health.py)
+.github/           CI، Release، قالب PR، CODEOWNERS
+```
+مستندات: [`docs/README.md`](docs/README.md).

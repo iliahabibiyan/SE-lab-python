@@ -1,0 +1,32 @@
+meta {
+  name: Set the transfer limit - negative amount
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/accounts/0192a7e4-6b1d-7c3e-9a41-2f5d8e0b7c11/transfer-limit
+  body: json
+  auth: bearer
+}
+
+headers {
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+body:json {
+  {
+    "amount": -1
+  }
+}
+
+tests {
+  test("400 VALIDATION_ERROR as Problem Details", function () {
+    expect(res.status).to.equal(400);
+    expect(res.body.code).to.equal("VALIDATION_ERROR");
+  });
+}
