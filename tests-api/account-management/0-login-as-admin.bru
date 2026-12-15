@@ -1,0 +1,34 @@
+meta {
+  name: Login as the demo admin
+  type: http
+  seq: 0
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/login
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "national_code": "1000000001",
+    "password": "Str0ng-pass1"
+  }
+}
+
+script:post-response {
+  bru.setVar("adminToken", res.body.access_token);
+}
+
+tests {
+  // needs the demo data: start the service with docker compose (SEED_DATA=1)
+  test("200 OK and an access token", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.access_token).to.be.a("string");
+  });
+}

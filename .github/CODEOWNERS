@@ -1,6 +1,5 @@
 # The LAST matching pattern wins, so the catch-all rule is first.
-# Every path has at least 2 owners (an author can not approve his own PR).
-# Replace the xx-user-N placeholders with the real GitHub usernames.
+# Every path has the same three owners, so an author always gets an approval from the other two.
 
 *                 @iliahabibiyan @masih-mn @mreza127 
 

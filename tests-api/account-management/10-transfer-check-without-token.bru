@@ -1,0 +1,29 @@
+meta {
+  name: Transfer check - no token
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/transfer-check
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "source_sheba": "IR740990000000000000000001",
+    "destination_sheba": "IR470990000000000000000002"
+  }
+}
+
+tests {
+  test("401 UNAUTHORIZED as Problem Details", function () {
+    expect(res.status).to.equal(401);
+    expect(res.body.code).to.equal("UNAUTHORIZED");
+  });
+}
