@@ -2,7 +2,7 @@
 
 ## ۱. بخش‌های بحرانی
 
-جزئیات: [docs/concurrency.md](../concurrency.md) · تصمیم: [ADR-0001](../adr/0001-concurrency-account-cap-and-national-code.md)
+جزئیات: [docs/concurrency.md](../concurrency.md) · تصمیم: [ADR-0002](../adr/0002-concurrency-account-cap-and-national-code.md)
 
 | بخش بحرانی | قاعده | تست | اجرای قرمز | اجرای سبز | سازوکار |
 |---|---|---|---|---|---|
