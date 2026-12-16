@@ -59,6 +59,7 @@ def check_transfer(
         raise ApiError(401, "UNAUTHORIZED", INVALID_TOKEN)
     source_info = SourceAccountInfo(
         account_id=source.id,
+        owner_id=source.user_id,
         active=is_active(source, owner),
         limit=MoneyResponse(amount=source.transfer_limit),
     )

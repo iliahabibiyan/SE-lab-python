@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: S1 (Customer & Account) - Transfer account check
-  version: 1.0.0
+  version: 1.1.0
   description: |
     **Provider:** S1 (ACC1-S, port 8081). **Consumer:** S3 (Payment Orchestration).
 
@@ -13,6 +13,9 @@ info:
     2. Token is not valid for the source account -> `401 UNAUTHORIZED`.
     3. Destination account does not exist -> `200`, `destination.found = false`; the source info is still returned.
     4. Destination exists -> `200`, `destination.found = true` with the destination status and id.
+
+    The answer always names the real owner of the source account (`source.owner_id`, read from the database of S1,
+    never from the token), so that S3 can compare it with the owner it knows.
 
     `active` is `true` only when the account status is ACTIVE and its owner is ACTIVE.
     The source `limit` is the transfer limit of the source account (GEN-03 money object, IRR).
@@ -62,6 +65,7 @@ paths:
                   value:
                     source:
                       account_id: 0192a7e4-6b1d-7c3e-9a41-2f5d8e0b7c11
+                      owner_id: 0192a7e4-0000-7000-8000-000000000001
                       active: true
                       limit:
                         amount: 50000000
@@ -75,6 +79,7 @@ paths:
                   value:
                     source:
                       account_id: 0192a7e4-6b1d-7c3e-9a41-2f5d8e0b7c11
+                      owner_id: 0192a7e4-0000-7000-8000-000000000001
                       active: true
                       limit:
                         amount: 50000000
@@ -163,11 +168,15 @@ components:
           enum: [IRR]
     SourceAccount:
       type: object
-      required: [account_id, active, limit]
+      required: [account_id, owner_id, active, limit]
       properties:
         account_id:
           type: string
           format: uuid
+        owner_id:
+          type: string
+          format: uuid
+          description: Id of the real owner of the source account, read from the database of S1. Always present.
         active:
           type: boolean
           description: true if the account may send money.

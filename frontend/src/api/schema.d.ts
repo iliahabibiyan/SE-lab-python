@@ -431,6 +431,11 @@ export interface components {
             source: {
                 /** Format: uuid */
                 account_id: string;
+                /**
+                 * Format: uuid
+                 * @description Id of the real owner of the source account, read from the database of S1.
+                 */
+                owner_id: string;
                 active: boolean;
                 limit: components["schemas"]["Money"];
             };
