@@ -54,7 +54,7 @@ def test_both_accounts_found(client):
     response = check(client)
     assert_matches_contract(response, "checkTransferAccounts", 200)
     assert response.json() == {
-        "source": {"account_id": s.source_id, "active": True, "limit": DEFAULT_LIMIT},
+        "source": {"account_id": s.source_id, "owner_id": s.me["id"], "active": True, "limit": DEFAULT_LIMIT},
         "destination": {"found": True, "account_id": s.destination_id, "active": True},
     }
 
@@ -64,9 +64,16 @@ def test_destination_not_found_still_answers_about_the_source(client):
     response = check(client, destination=UNKNOWN_LABBANK)
     assert_matches_contract(response, "checkTransferAccounts", 200)
     assert response.json() == {
-        "source": {"account_id": s.source_id, "active": True, "limit": DEFAULT_LIMIT},
+        "source": {"account_id": s.source_id, "owner_id": s.me["id"], "active": True, "limit": DEFAULT_LIMIT},
         "destination": NOT_FOUND,
     }
+
+
+def test_the_source_always_names_its_real_owner(client):
+    s = setup(client)
+    assert check(client).json()["source"]["owner_id"] == s.me["id"]  # destination found
+    assert check(client, destination=UNKNOWN_LABBANK).json()["source"]["owner_id"] == s.me["id"]  # not found
+    assert check(client, destination=EXTERNAL).json()["source"]["owner_id"] == s.me["id"]  # another bank
 
 
 def test_destination_in_another_bank_is_not_found(client):

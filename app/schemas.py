@@ -217,6 +217,7 @@ class TransferCheckRequest(BaseModel):
 
 class SourceAccountInfo(BaseModel):
     account_id: UUID
+    owner_id: UUID
     active: bool
     limit: MoneyResponse
 
