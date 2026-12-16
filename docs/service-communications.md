@@ -24,7 +24,7 @@ flowchart LR
 | فرانت | همه‌ی `/api/v1/*` | JWT | `openapi/account.yaml` | رابط کاربری (از طریق nginx روی `/api`) |
 | همه | `GET /health`، `GET /ready` | ندارد | GEN-10 | سلامت و آمادگی (پایگاه‌داده) |
 
-بدنه‌ی درخواست: `{"source_sheba": "IR…", "destination_sheba": "IR…"}`؛ پاسخ: `{source:{account_id, active, limit:{amount,currency}}, destination:{found, account_id, active}}`.
+بدنه‌ی درخواست: `{"source_sheba": "IR…", "destination_sheba": "IR…"}`؛ پاسخ: `{source:{account_id, owner_id, active, limit:{amount,currency}}, destination:{found, account_id, active}}`. `owner_id` همیشه شناسه‌ی مالک واقعی حساب مبدأ از دیتابیس S1 است (نسخه‌ی قرارداد ۱٫۱٫۰).
 
 **ترتیب بررسی در transfer-check (مهم):** مبدأ ناموجود ← `404`؛ توکن نامعتبر یا متعلق به مالک دیگر ← `401`؛ مقصد ناموجود ← `200` با `destination.found=false` (خطا نیست). `active` یعنی هم حساب و هم مالکش `ACTIVE` باشند.
 

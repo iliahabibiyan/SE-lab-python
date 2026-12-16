@@ -936,11 +936,15 @@ components:
       properties:
         source:
           type: object
-          required: [account_id, active, limit]
+          required: [account_id, owner_id, active, limit]
           properties:
             account_id:
               type: string
               format: uuid
+            owner_id:
+              type: string
+              format: uuid
+              description: Id of the real owner of the source account, read from the database of S1.
             active:
               type: boolean
             limit:
