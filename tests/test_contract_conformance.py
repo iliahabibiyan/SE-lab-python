@@ -171,9 +171,10 @@ def test_account_endpoints(client, monkeypatch):
         "updateTransferLimit",
         403,
     )
-    assert_matches_contract(client.get(f"{API}/accounts/{account_id}"), "getAccount", 200)
-    assert_matches_contract(client.get(f"{API}/accounts/{new_id()}"), "getAccount", 404)
-    assert_matches_contract(client.get(f"{API}/accounts/not-a-uuid"), "getAccount", 400)
+    assert_matches_contract(client.get(f"{API}/accounts/{account_id}", headers=headers), "getAccount", 200)
+    assert_matches_contract(client.get(f"{API}/accounts/{account_id}"), "getAccount", 401)
+    assert_matches_contract(client.get(f"{API}/accounts/{new_id()}", headers=headers), "getAccount", 404)
+    assert_matches_contract(client.get(f"{API}/accounts/not-a-uuid", headers=headers), "getAccount", 400)
     assert_matches_contract(client.get(f"{API}/accounts", headers=headers), "listAccounts", 200)
     assert_matches_contract(
         client.get(f"{API}/accounts", params={"sheba_number": "IR12"}, headers=headers),

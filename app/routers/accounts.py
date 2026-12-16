@@ -81,12 +81,16 @@ def list_accounts(
 
 
 @router.get("/{account_id}", response_model=AccountResponse)
-def get_account(account_id: UUID, db: Session = Depends(get_db)):
-    """Details and status of an account. Service to service call (for example S2): no user token."""
-    account = db.get(Account, str(account_id))
-    if account is None:
-        raise ApiError(404, "NOT_FOUND", ACCOUNT_NOT_FOUND)
-    return account
+def get_account(
+    account_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Details and status of an account: for its owner and for staff.
+
+    A customer gets 404 for the account of somebody else, so nobody can find out which account ids exist.
+    """
+    return visible_account(db, account_id, current_user)
 
 
 @router.post("", response_model=AccountResponse, status_code=201)

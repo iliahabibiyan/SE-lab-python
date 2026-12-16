@@ -81,9 +81,9 @@
 ### US7 — استعلام حساب
 | تسک | اولویت | شرح | وضعیت | یادداشت |
 |---|---|---|---|---|
-| 7.1 | M | `GET /api/v1/accounts/{account_id}` | ✅ | بدون توکن (فراخوانی سرویس‌به‌سرویس)؛ ریسکش در `docs/service-communications.md` بخش «ریسک‌ها» آمده |
+| 7.1 | M | `GET /api/v1/accounts/{account_id}` | ✅ | با توکن: مالک و کارکنان؛ مشتری برای حساب دیگران `404` می‌گیرد |
 | 7.2 | M | استعلام با شبا | 🔄 | به‌جای `/by-sheba/{sheba}` شد `GET /api/v1/accounts?sheba_number=` |
-| 7.3 | M | endpoint سبک `GET /accounts/{id}/status` | ❌ | ساخته نشد؛ `GET /accounts/{id}` همان اطلاعات را می‌دهد |
+| 7.3 | M | endpoint سبک `GET /accounts/{id}/status` | 🔄 | جدا ساخته نشد؛ `GET /accounts/{id}` وضعیت را در همان پاسخ می‌دهد و هیچ سرویسی جداگانه نیاز ندارد (تسک Jira با توضیح بسته شود) |
 | 7.4 | S | تست | ✅ | `tests/test_get_account.py`، `tests/test_account_inquiry.py` |
 | 7.5 | C | ایندکس روی `sheba_number` | ✅ | قید `UNIQUE` ایندکس هم می‌سازد |
 
@@ -135,5 +135,4 @@
 | پرس‌وجوی مغایرت‌های باز از S6 | `docs/resilience.md` (Should) | ❌ |
 | جدول Audit برای تغییر تماس و دلیل تغییر وضعیت | تسک‌های 4.5 و 5.6 | ❌ / 🟡 |
 | کش پروفایل | تسک 3.5 | ❌ |
-| endpoint سبک وضعیت حساب | تسک 7.3 | ❌ |
 | تست‌های فرانت برای ورود، پروفایل، جستجو و کنسول کارکنان | `docs/test-matrix.md` | ❌ |

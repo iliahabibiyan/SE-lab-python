@@ -196,8 +196,7 @@ export interface paths {
         };
         /**
          * Details and status of an account
-         * @description Used by other services (for example S2 before it posts a ledger entry) to know that the account exists
-         *     and its status. Service-to-service call, no user token.
+         * @description The owner of the account or staff (ADMIN, MANAGER, OFFICER). Anybody else gets 404.
          */
         get: operations["getAccount"];
         put?: never;
@@ -981,6 +980,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
     };

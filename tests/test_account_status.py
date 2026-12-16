@@ -73,7 +73,7 @@ def test_staff_blocks_and_activates_an_account_again(client, fake_s2, role):
     assert blocked.json()["status"] == "BLOCKED"
     assert blocked.json()["id"] == first
     assert stored_status(first) == "BLOCKED"
-    assert client.get(f"{URL}/{first}").json()["status"] == "BLOCKED"  # everybody who asks sees it
+    assert client.get(f"{URL}/{first}", headers=headers).json()["status"] == "BLOCKED"  # the owner and staff see it
 
     active = client.patch(status_url(first), json={"status": "ACTIVE"}, headers=headers)
     assert active.status_code == 200

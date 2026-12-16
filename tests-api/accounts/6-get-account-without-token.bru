@@ -1,0 +1,18 @@
+meta {
+  name: Get account - no token
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/0192a7e4-6b1d-7c3e-9a41-2f5d8e0b7c11
+  body: none
+  auth: none
+}
+
+tests {
+  test("401 UNAUTHORIZED as Problem Details", function () {
+    expect(res.status).to.equal(401);
+    expect(res.body.code).to.equal("UNAUTHORIZED");
+  });
+}

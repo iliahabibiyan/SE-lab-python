@@ -55,7 +55,7 @@ def test_the_new_account_is_saved_and_can_be_read_back(client):
     stored = stored_accounts(me["id"])
     assert [(a.id, a.sheba_number, a.status) for a in stored] == [(body["id"], body["sheba_number"], "ACTIVE")]
 
-    read_back = client.get(f"{URL}/{body['id']}")  # the same account can be read with GET /accounts/{id}
+    read_back = client.get(f"{URL}/{body['id']}", headers=auth_header(token_for(client)))  # the owner reads it back
     assert read_back.status_code == 200
     assert read_back.json()["sheba_number"] == body["sheba_number"]
 
