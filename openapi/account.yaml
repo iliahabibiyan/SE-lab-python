@@ -377,10 +377,9 @@ paths:
       tags: [accounts]
       operationId: getAccount
       summary: Details and status of an account
-      description: |
-        Used by other services (for example S2 before it posts a ledger entry) to know that the account exists
-        and its status. Service-to-service call, no user token.
-      security: []
+      description: The owner of the account or staff (ADMIN, MANAGER, OFFICER). Anybody else gets 404.
+      security:
+        - bearerAuth: []
       responses:
         '200':
           description: The account.
@@ -400,6 +399,8 @@ paths:
                     currency: IRR
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
   /accounts/{account_id}/status:

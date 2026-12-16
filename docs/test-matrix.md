@@ -30,7 +30,7 @@
 | 24 | افتتاح حساب | مشتری برای دیگری حساب نمی‌گشاید؛ کارمند می‌گشاید | Edge Case | پوشش داده شده | `tests/test_create_account.py` |
 | 25 | افتتاح حساب | حداکثر ۵ حساب فعال (فقط ACTIVEها شمرده می‌شوند، فعال‌سازی مجدد هم سقف را رعایت می‌کند) | Edge Case | پوشش داده شده | `tests/test_account_limit.py، tests/test_account_cap.py` |
 | 26 | استعلام حساب | دیدن حساب با شناسه و جستجو با شبا | سناریو اصلی | پوشش داده شده | `tests/test_get_account.py، tests/test_account_inquiry.py` |
-| 27 | استعلام حساب | شبای نامعتبر ۴۰۰؛ مشتری حساب دیگران را نمی‌بیند | Edge Case | پوشش داده شده | `tests/test_account_inquiry.py` |
+| 27 | استعلام حساب | شبای نامعتبر ۴۰۰؛ مشتری حساب دیگران را نمی‌بیند (۴۰۴)؛ `GET /accounts/{id}` بدون توکن ۴۰۱ | Edge Case | پوشش داده شده | `tests/test_account_inquiry.py، tests/test_get_account.py` |
 | 28 | وضعیت حساب | کارمند حساب را بلاک/فعال می‌کند و بقیه‌ی حساب‌ها دست نمی‌خورند | سناریو اصلی | پوشش داده شده | `tests/test_account_status.py` |
 | 29 | وضعیت حساب | مشتری حتی برای حساب خودش ۴۰۳ می‌گیرد؛ وضعیت نامعتبر رد می‌شود | Edge Case | پوشش داده شده | `tests/test_account_status.py` |
 | 30 | سقف انتقال | خواندن و تغییر سقف؛ مقدار نامعتبر رد می‌شود | سناریو اصلی | پوشش داده شده | `tests/test_transfer_limit.py` |

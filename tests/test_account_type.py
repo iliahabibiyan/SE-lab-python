@@ -48,4 +48,6 @@ def test_the_loop_endpoint_shows_the_type(client):
     created = client.post(
         URL, json={"user_id": me["id"], "account_type": "SAVINGS"}, headers=auth_header(token_for(client))
     ).json()
-    assert client.get(f"{URL}/{created['id']}").json()["account_type"] == "SAVINGS"
+    assert (
+        client.get(f"{URL}/{created['id']}", headers=auth_header(token_for(client))).json()["account_type"] == "SAVINGS"
+    )

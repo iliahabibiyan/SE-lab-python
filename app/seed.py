@@ -63,6 +63,12 @@ ACCOUNTS = [
         "sheba_number": "IR470990000000000000000002",
         "status": "BLOCKED",
     },
+    {
+        "id": "0192a7e5-3e4f-7b12-9c55-6f8a1b2c3d33",  # an ACTIVE account of Sara: a destination for transfers
+        "user_id": "0192a7e4-0000-7000-8000-000000000002",
+        "sheba_number": "IR200990000000000000000003",
+        "status": "ACTIVE",
+    },
 ]
 
 

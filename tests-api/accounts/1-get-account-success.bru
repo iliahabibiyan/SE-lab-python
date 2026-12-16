@@ -7,7 +7,11 @@ meta {
 get {
   url: {{baseUrl}}/api/v1/accounts/0192a7e4-6b1d-7c3e-9a41-2f5d8e0b7c11
   body: none
-  auth: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
 }
 
 tests {

@@ -210,8 +210,8 @@ def test_status_of_the_accounts_of_the_user_stays_the_same(client, new_status):
 
     assert client.patch(status_url(target["id"]), json={"status": new_status}, headers=headers).status_code == 200
 
-    assert client.get(f"/api/v1/accounts/{active_id}").json()["status"] == "ACTIVE"
-    assert client.get(f"/api/v1/accounts/{inactive_id}").json()["status"] == "INACTIVE"
+    assert client.get(f"/api/v1/accounts/{active_id}", headers=headers).json()["status"] == "ACTIVE"
+    assert client.get(f"/api/v1/accounts/{inactive_id}", headers=headers).json()["status"] == "INACTIVE"
     with SessionLocal() as db:
         statuses = {a.id: a.status for a in db.scalars(select(Account).where(Account.user_id == target["id"]))}
     assert statuses == {active_id: "ACTIVE", inactive_id: "INACTIVE"}
@@ -221,4 +221,4 @@ def test_accounts_of_other_users_are_untouched(client):
     headers, target = staff_and_target(client)
     admin_account = create_account(stored_user(NATIONAL_CODE).id, "IR740990000000000000000001", "ACTIVE")
     client.patch(status_url(target["id"]), json={"status": "BLOCKED"}, headers=headers)
-    assert client.get(f"/api/v1/accounts/{admin_account}").json()["status"] == "ACTIVE"
+    assert client.get(f"/api/v1/accounts/{admin_account}", headers=headers).json()["status"] == "ACTIVE"
