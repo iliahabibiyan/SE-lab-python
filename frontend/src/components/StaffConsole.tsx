@@ -52,14 +52,14 @@ export function StaffConsole({ token, currentUserId, onSessionExpired }: Props) 
       </section>
       {result?.kind === "ok" &&
         result.value.map((user) => (
-        <UserPanel
-          key={user.id}
-          token={token}
-          user={user}
-          isSelf={user.id === currentUserId}
-          onSessionExpired={onSessionExpired}
-        />
-      ))}
+          <UserPanel
+            key={user.id}
+            token={token}
+            user={user}
+            isSelf={user.id === currentUserId}
+            onSessionExpired={onSessionExpired}
+          />
+        ))}
     </>
   );
 }

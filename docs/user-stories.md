@@ -118,12 +118,12 @@
 | شناسه (پیشنهادی) | استوری | کامپوننت‌ها | تست |
 |---|---|---|---|
 | FE-0 | اتصال فرانت به قرارداد: کلاینت تایپ‌دار، پروکسی `/api`، مدیریت پاسخ‌های `ok / refused / unknown / expired` | `src/api/*` | `helpers.test.ts` |
-| FE-1 | ورود با کد ملی و رمز | `LoginForm` | — |
+| FE-1 | ورود با کد ملی و رمز | `LoginForm` | `LoginForm.test.tsx` |
 | FE-2 | ثبت‌نام با تکرار امن (یک کلید برای هر فرم؛ پیام «نتیجه هنوز معلوم نیست») | `RegisterForm` | `RegisterForm.test.tsx` |
-| FE-3 | مشاهده و ویرایش پروفایل | `ProfileView`، `Field` | — |
+| FE-3 | مشاهده و ویرایش پروفایل | `ProfileView`، `Field` | `ProfileView.test.tsx` |
 | FE-4 | افتتاح حساب، لیست «حساب‌های من» و جزئیات حساب (شامل سقف انتقال) | `OpenAccountForm`، `AccountList`، `AccountRows`، `AccountDetails`، `StatusBadge` | `OpenAccountForm.test.tsx`، `AccountRows.test.tsx` |
-| FE-5 | جستجوی حساب با شبا | `ShebaSearch` | — |
-| FE-6 | کنسول کارکنان: یافتن مشتری با کد ملی، تغییر وضعیت کاربر (نه وضعیت خودش)، افتتاح حساب برای مشتری ACTIVE (US6)، تغییر وضعیت و سقف هر حساب | `StaffConsole`، `UserPanel`، `AccountAdminRow`، `OpenAccountForm` | `AccountAdminRow.test.tsx`، `OpenAccountForm.test.tsx` |
+| FE-5 | جستجوی حساب با شبا | `ShebaSearch` | `ShebaSearch.test.tsx` |
+| FE-6 | کنسول کارکنان: یافتن مشتری با کد ملی، تغییر وضعیت کاربر (نه وضعیت خودش)، افتتاح حساب برای مشتری ACTIVE (US6)، تغییر وضعیت و سقف هر حساب | `StaffConsole`، `UserPanel`، `AccountAdminRow`، `OpenAccountForm` | `StaffConsole.test.tsx`، `AccountAdminRow.test.tsx`، `OpenAccountForm.test.tsx` |
 | FE-7 | نمایش خطاهای Problem Details و وضعیت سرویس | `ProblemNotice`، `ServiceStatus` | `ProblemNotice.test.tsx` |
 | FE-8 | پایان نشست: هشدار یک دقیقه قبل از پایان توکن و پیام روشن بعد از آن؛ قطعی موقت سرور کاربر را بیرون نمی‌اندازد | `SessionWatch`، `App`، `api/auth.ts` | `SessionWatch.test.tsx`، `auth.test.ts` |
 
@@ -136,4 +136,3 @@
 | پرس‌وجوی مغایرت‌های باز از S6 | `docs/resilience.md` (Should) | ❌ |
 | جدول Audit برای تغییر تماس و دلیل تغییر وضعیت | تسک‌های 4.5 و 5.6 | ❌ / 🟡 |
 | کش پروفایل | تسک 3.5 | ❌ |
-| تست‌های فرانت برای ورود، پروفایل، جستجو و کنسول کارکنان | `docs/test-matrix.md` | ❌ |

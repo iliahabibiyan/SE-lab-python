@@ -86,7 +86,8 @@ export function AccountAdminRow({ token, account: first, onSessionExpired }: Pro
   return (
     <div className="account-admin">
       <div className="inline">
-        <strong className="mono">{account.sheba_number}</strong> ({account.account_type}) <StatusBadge status={account.status} />
+        <strong className="mono">{account.sheba_number}</strong> ({account.account_type}){" "}
+        <StatusBadge status={account.status} />
       </div>
       <div className="inline">
         <select value={status} disabled={busy} onChange={(event) => setStatus(event.target.value as AccountStatus)}>

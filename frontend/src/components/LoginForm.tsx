@@ -49,9 +49,11 @@ export function LoginForm({ onLoggedIn }: Props) {
       <button type="submit" disabled={busy}>
         {busy ? "Logging in..." : "Log in"}
       </button>
-      {message && <p className="notice notice-refused" role="alert">
+      {message && (
+        <p className="notice notice-refused" role="alert">
           {message}
-        </p>}
+        </p>
+      )}
     </form>
   );
 }
