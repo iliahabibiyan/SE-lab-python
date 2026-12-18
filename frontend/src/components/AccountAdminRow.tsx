@@ -84,8 +84,8 @@ export function AccountAdminRow({ token, account: first, onSessionExpired }: Pro
 
   return (
     <div className="account-admin">
-      <div>
-        <strong>{account.sheba_number}</strong> ({account.account_type}) <StatusBadge status={account.status} />
+      <div className="inline">
+        <strong className="mono">{account.sheba_number}</strong> ({account.account_type}) <StatusBadge status={account.status} />
       </div>
       <div className="inline">
         <select value={status} disabled={busy} onChange={(event) => setStatus(event.target.value as AccountStatus)}>
@@ -95,14 +95,14 @@ export function AccountAdminRow({ token, account: first, onSessionExpired }: Pro
             </option>
           ))}
         </select>
-        <button type="button" disabled={busy} onClick={() => void changeStatus()}>
+        <button type="button" className="secondary small" disabled={busy} onClick={() => void changeStatus()}>
           Change status
         </button>
       </div>
       <div className="inline">
         <span>Limit: {limit ? formatMoney(limit.amount, limit.currency) : "..."}</span>
         <input value={amount} disabled={busy} inputMode="numeric" onChange={(event) => setAmount(event.target.value)} />
-        <button type="button" disabled={busy} onClick={() => void changeLimit()}>
+        <button type="button" className="secondary small" disabled={busy} onClick={() => void changeLimit()}>
           Set limit
         </button>
       </div>

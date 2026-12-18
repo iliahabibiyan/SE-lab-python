@@ -8,6 +8,7 @@ import { OpenAccountForm } from "./components/OpenAccountForm";
 import { ProfileView } from "./components/ProfileView";
 import { RegisterForm } from "./components/RegisterForm";
 import { ServiceStatus } from "./components/ServiceStatus";
+import { SessionWatch } from "./components/SessionWatch";
 import { ShebaSearch } from "./components/ShebaSearch";
 import { StaffConsole } from "./components/StaffConsole";
 import "./styles.css";
@@ -15,6 +16,7 @@ import "./styles.css";
 type Tab = "accounts" | "profile" | "staff";
 
 const STAFF_ROLES: string[] = ["ADMIN", "MANAGER", "OFFICER"];
+const SESSION_ENDED = "Your session has ended. Please log in again.";
 
 export default function App() {
   const [token, setTokenState] = useState<string | null>(getToken);
@@ -22,6 +24,7 @@ export default function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [tab, setTab] = useState<Tab>("accounts");
   const [registering, setRegistering] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!token) {
@@ -37,6 +40,7 @@ export default function App() {
       } else {
         clearToken(); // the token is not valid any more
         setTokenState(null);
+        setNotice(SESSION_ENDED);
       }
     });
     return () => {
@@ -47,71 +51,95 @@ export default function App() {
   function logIn(newToken: string) {
     setToken(newToken);
     setTokenState(newToken);
+    setNotice(null);
   }
 
-  const logOut = useCallback(() => {
+  // The user logs out, or the session ended (the token ran out or the server answered 401).
+  const endSession = useCallback((message: string | null) => {
     clearToken();
     setTokenState(null);
     setMe(null);
     setTab("accounts");
+    setNotice(message);
   }, []);
+  const logOut = useCallback(() => endSession(null), [endSession]);
+  const sessionExpired = useCallback(() => endSession(SESSION_ENDED), [endSession]);
 
   return (
-    <main>
-      <h1>LabBank</h1>
-
-      {!token && !registering && (
-        <>
-          <LoginForm onLoggedIn={logIn} />
-          <p>
-            No account yet?{" "}
-            <button type="button" onClick={() => setRegistering(true)}>
-              Create one
-            </button>
-          </p>
-        </>
-      )}
-      {!token && registering && <RegisterForm onDone={() => setRegistering(false)} />}
-
-      {token && !me && <p>Loading...</p>}
-      {token && me && (
-        <>
-          <p>
-            Logged in as <strong>{me.name}</strong>{" "}
-            <button type="button" onClick={logOut}>
-              Log out
-            </button>
-          </p>
-          <nav className="tabs">
-            <button type="button" aria-pressed={tab === "accounts"} onClick={() => setTab("accounts")}>
-              Accounts
-            </button>
-            <button type="button" aria-pressed={tab === "profile"} onClick={() => setTab("profile")}>
-              Profile
-            </button>
-            {STAFF_ROLES.includes(me.role) && (
-              <button type="button" aria-pressed={tab === "staff"} onClick={() => setTab("staff")}>
-                Staff
+    <div className="app">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <h1 className="brand">LabBank</h1>
+          {token && me && (
+            <div className="user">
+              <span className="user-name">{me.name}</span>
+              <span className="role">{me.role}</span>
+              <button type="button" className="secondary small" onClick={logOut}>
+                Log out
               </button>
-            )}
-          </nav>
-          {tab === "accounts" && (
-            <>
-              <OpenAccountForm
-                token={token}
-                userId={me.id}
-                onSessionExpired={logOut}
-                onCheckAccounts={() => setRefreshKey((value) => value + 1)}
-              />
-              <AccountList token={token} userId={me.id} refreshKey={refreshKey} onSessionExpired={logOut} />
-              <ShebaSearch token={token} onSessionExpired={logOut} />
-            </>
+            </div>
           )}
-          {tab === "profile" && <ProfileView token={token} userId={me.id} onSessionExpired={logOut} />}
-          {tab === "staff" && <StaffConsole token={token} onSessionExpired={logOut} />}
-        </>
-      )}
+        </div>
+      </header>
+
+      <main>
+        {!token && !registering && (
+          <div className="auth">
+            {notice && (
+              <p className="notice notice-unknown" role="status">
+                {notice}
+              </p>
+            )}
+            <LoginForm onLoggedIn={logIn} />
+            <p className="auth-switch">
+              No account yet?{" "}
+              <button type="button" className="link" onClick={() => setRegistering(true)}>
+                Create one
+              </button>
+            </p>
+          </div>
+        )}
+        {!token && registering && (
+          <div className="auth auth-wide">
+            <RegisterForm onDone={() => setRegistering(false)} />
+          </div>
+        )}
+
+        {token && !me && <p>Loading...</p>}
+        {token && me && (
+          <>
+            <SessionWatch key={token} token={token} onExpired={sessionExpired} />
+            <nav className="tabs" aria-label="Sections">
+              <button type="button" aria-pressed={tab === "accounts"} onClick={() => setTab("accounts")}>
+                Accounts
+              </button>
+              <button type="button" aria-pressed={tab === "profile"} onClick={() => setTab("profile")}>
+                Profile
+              </button>
+              {STAFF_ROLES.includes(me.role) && (
+                <button type="button" aria-pressed={tab === "staff"} onClick={() => setTab("staff")}>
+                  Staff
+                </button>
+              )}
+            </nav>
+            {tab === "accounts" && (
+              <>
+                <OpenAccountForm
+                  token={token}
+                  userId={me.id}
+                  onSessionExpired={sessionExpired}
+                  onCheckAccounts={() => setRefreshKey((value) => value + 1)}
+                />
+                <AccountList token={token} userId={me.id} refreshKey={refreshKey} onSessionExpired={sessionExpired} />
+                <ShebaSearch token={token} onSessionExpired={sessionExpired} />
+              </>
+            )}
+            {tab === "profile" && <ProfileView token={token} userId={me.id} onSessionExpired={sessionExpired} />}
+            {tab === "staff" && <StaffConsole token={token} onSessionExpired={sessionExpired} />}
+          </>
+        )}
+      </main>
       <ServiceStatus />
-    </main>
+    </div>
   );
 }

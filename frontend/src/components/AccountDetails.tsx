@@ -34,7 +34,7 @@ export function AccountDetails({ token, account, onSessionExpired }: Props) {
       <h3>Account details</h3>
       <dl>
         <dt>Sheba number</dt>
-        <dd>{account.sheba_number}</dd>
+        <dd className="mono">{account.sheba_number}</dd>
         <dt>Type</dt>
         <dd>{account.account_type}</dd>
         <dt>Currency</dt>
@@ -51,7 +51,7 @@ export function AccountDetails({ token, account, onSessionExpired }: Props) {
           {limit?.kind === "unknown" && `Not known (${limit.reason})`}
         </dd>
         <dt>Account id</dt>
-        <dd>{account.id}</dd>
+        <dd className="mono">{account.id}</dd>
       </dl>
     </div>
   );

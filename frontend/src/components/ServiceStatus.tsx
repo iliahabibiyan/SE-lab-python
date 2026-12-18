@@ -18,5 +18,11 @@ export function ServiceStatus() {
     };
   }, []);
 
-  return <footer>Service: {text}</footer>;
+  const dot = text === "ok" ? "dot-ok" : text === "checking..." ? "" : "dot-bad";
+  return (
+    <footer className="service-status">
+      <span className={`dot ${dot}`} aria-hidden="true" />
+      Service: {text}
+    </footer>
+  );
 }

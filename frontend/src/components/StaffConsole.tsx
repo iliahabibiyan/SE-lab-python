@@ -35,6 +35,8 @@ export function StaffConsole({ token, onSessionExpired }: Props) {
           <input
             value={nationalCode}
             placeholder="National code"
+            autoComplete="off"
+            inputMode="numeric"
             required
             onChange={(event) => setNationalCode(event.target.value)}
           />

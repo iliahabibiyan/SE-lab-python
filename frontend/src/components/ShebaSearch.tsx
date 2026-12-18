@@ -32,7 +32,7 @@ export function ShebaSearch({ token, onSessionExpired }: Props) {
     <section className="card">
       <h2>Find an account by Sheba number</h2>
       <form className="inline" onSubmit={search}>
-        <input value={sheba} placeholder="IR..." required onChange={(event) => setSheba(event.target.value)} />
+        <input value={sheba} placeholder="IR..." autoComplete="off" spellCheck={false} required onChange={(event) => setSheba(event.target.value)} />
         <button type="submit" disabled={busy}>
           {busy ? "Searching..." : "Find"}
         </button>
