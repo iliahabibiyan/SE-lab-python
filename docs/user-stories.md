@@ -123,8 +123,9 @@
 | FE-3 | مشاهده و ویرایش پروفایل | `ProfileView`، `Field` | — |
 | FE-4 | افتتاح حساب، لیست «حساب‌های من» و جزئیات حساب (شامل سقف انتقال) | `OpenAccountForm`، `AccountList`، `AccountRows`، `AccountDetails`، `StatusBadge` | `OpenAccountForm.test.tsx`، `AccountRows.test.tsx` |
 | FE-5 | جستجوی حساب با شبا | `ShebaSearch` | — |
-| FE-6 | کنسول کارکنان: یافتن مشتری با کد ملی، تغییر وضعیت کاربر، تغییر وضعیت و سقف هر حساب | `StaffConsole`، `UserPanel`، `AccountAdminRow` | — |
+| FE-6 | کنسول کارکنان: یافتن مشتری با کد ملی، تغییر وضعیت کاربر (نه وضعیت خودش)، افتتاح حساب برای مشتری ACTIVE (US6)، تغییر وضعیت و سقف هر حساب | `StaffConsole`، `UserPanel`، `AccountAdminRow`، `OpenAccountForm` | `AccountAdminRow.test.tsx`، `OpenAccountForm.test.tsx` |
 | FE-7 | نمایش خطاهای Problem Details و وضعیت سرویس | `ProblemNotice`، `ServiceStatus` | `ProblemNotice.test.tsx` |
+| FE-8 | پایان نشست: هشدار یک دقیقه قبل از پایان توکن و پیام روشن بعد از آن؛ قطعی موقت سرور کاربر را بیرون نمی‌اندازد | `SessionWatch`، `App`، `api/auth.ts` | `SessionWatch.test.tsx`، `auth.test.ts` |
 
 ## بخش ۴ — کارهای باز نسبت به برنامه و سند
 

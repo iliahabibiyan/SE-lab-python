@@ -7,23 +7,25 @@ import type { UserStatus } from "../api/management";
 import type { ProblemInfo } from "../api/problem";
 import type { ApiResult } from "../api/result";
 import { AccountAdminRow } from "./AccountAdminRow";
+import { OpenAccountForm } from "./OpenAccountForm";
 import { ProblemNotice } from "./ProblemNotice";
 import { StatusBadge } from "./StatusBadge";
 
-type Props = { token: string; user: User; onSessionExpired: () => void };
+type Props = { token: string; user: User; isSelf: boolean; onSessionExpired: () => void };
 
 type Message = { kind: "done"; text: string } | { kind: "refused"; problem: ProblemInfo } | { kind: "unknown"; reason: string };
 
 const STATUSES: UserStatus[] = ["ACTIVE", "INACTIVE", "BLOCKED"];
 
 // One user in the staff console: his status can be changed, and so can the status and limit of each of his accounts.
-export function UserPanel({ token, user: first, onSessionExpired }: Props) {
+export function UserPanel({ token, user: first, isSelf, onSessionExpired }: Props) {
   const [user, setUser] = useState(first);
   const [status, setStatus] = useState<UserStatus>(first.status);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [accounts, setAccounts] = useState<ApiResult<Account[]> | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0); // an account was opened here: load the list again
 
   useEffect(() => {
     let cancelled = false;
@@ -40,7 +42,7 @@ export function UserPanel({ token, user: first, onSessionExpired }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [token, first.id, onSessionExpired]);
+  }, [token, first.id, refreshKey, onSessionExpired]);
 
   async function apply(event: FormEvent) {
     event.preventDefault();
@@ -74,19 +76,23 @@ export function UserPanel({ token, user: first, onSessionExpired }: Props) {
         <dd className="mono">{user.id}</dd>
       </dl>
 
-      <form className="inline" onSubmit={apply}>
-        <select value={status} disabled={busy} onChange={(event) => setStatus(event.target.value as UserStatus)}>
-          {STATUSES.map((value) => (
-            <option key={value} value={value}>
-              {value}
-            </option>
-          ))}
-        </select>
-        <input value={reason} disabled={busy} placeholder="Reason (optional)" onChange={(event) => setReason(event.target.value)} />
-        <button type="submit" disabled={busy}>
-          Change user status
-        </button>
-      </form>
+      {isSelf ? (
+        <p className="notice">You cannot change your own status.</p>
+      ) : (
+        <form className="inline" onSubmit={apply}>
+          <select value={status} disabled={busy} onChange={(event) => setStatus(event.target.value as UserStatus)}>
+            {STATUSES.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+          <input value={reason} disabled={busy} placeholder="Reason (optional)" onChange={(event) => setReason(event.target.value)} />
+          <button type="submit" disabled={busy}>
+            Change user status
+          </button>
+        </form>
+      )}
       {message?.kind === "done" && <p className="notice notice-created">{message.text}</p>}
       {message?.kind === "refused" && <ProblemNotice problem={message.problem} />}
       {message?.kind === "unknown" && (
@@ -102,6 +108,18 @@ export function UserPanel({ token, user: first, onSessionExpired }: Props) {
         accounts.value.map((account) => (
           <AccountAdminRow key={account.id} token={token} account={account} onSessionExpired={onSessionExpired} />
         ))}
+
+      {user.status === "ACTIVE" ? (
+        <OpenAccountForm
+          token={token}
+          userId={user.id}
+          heading="Open an account for this customer"
+          onSessionExpired={onSessionExpired}
+          onCheckAccounts={() => setRefreshKey((value) => value + 1)}
+        />
+      ) : (
+        <p className="notice notice-unknown">An account can be opened only for an ACTIVE user.</p>
+      )}
     </section>
   );
 }

@@ -69,8 +69,9 @@ export function AccountAdminRow({ token, account: first, onSessionExpired }: Pro
   }
 
   async function changeLimit() {
+    // Number("") is 0, so an empty field would silently set the limit to zero: only digits are accepted.
     const value = Number(amount);
-    if (!Number.isInteger(value) || value < 0) {
+    if (!/^\d+$/.test(amount.trim()) || !Number.isSafeInteger(value)) {
       setMessage({ kind: "invalid", text: "The limit must be a whole number of Rial, zero or more." });
       return;
     }

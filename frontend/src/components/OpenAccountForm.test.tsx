@@ -82,4 +82,21 @@ describe("OpenAccountForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open account" }));
     expect(await screen.findByText(/This is the answer of the first request again/)).toBeInTheDocument();
   });
+
+  it("opens the account for the user it was given and shows its own heading (staff for a customer)", async () => {
+    mocked.mockResolvedValueOnce({ kind: "created", account, replayed: false });
+    render(
+      <OpenAccountForm
+        token="t"
+        userId="customer-9"
+        heading="Open an account for this customer"
+        onSessionExpired={vi.fn()}
+        onCheckAccounts={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Open an account for this customer" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open account" }));
+    expect(await screen.findByText(/Account opened/)).toBeInTheDocument();
+    expect(mocked).toHaveBeenCalledWith("t", "customer-9", "CURRENT", expect.any(String));
+  });
 });
