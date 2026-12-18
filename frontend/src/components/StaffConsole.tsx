@@ -6,11 +6,11 @@ import type { ApiResult } from "../api/result";
 import { ProblemNotice } from "./ProblemNotice";
 import { UserPanel } from "./UserPanel";
 
-type Props = { token: string; onSessionExpired: () => void };
+type Props = { token: string; currentUserId: string; onSessionExpired: () => void };
 
 // For ADMIN, MANAGER and OFFICER: find a customer by national code, then change his status or the status and the
 // transfer limit of his accounts. The service refuses everybody else (403), so the screen is only a convenience.
-export function StaffConsole({ token, onSessionExpired }: Props) {
+export function StaffConsole({ token, currentUserId, onSessionExpired }: Props) {
   const [nationalCode, setNationalCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ApiResult<User[]> | null>(null);
@@ -51,7 +51,15 @@ export function StaffConsole({ token, onSessionExpired }: Props) {
         {result?.kind === "ok" && result.value.length === 0 && <p>No user has this national code.</p>}
       </section>
       {result?.kind === "ok" &&
-        result.value.map((user) => <UserPanel key={user.id} token={token} user={user} onSessionExpired={onSessionExpired} />)}
+        result.value.map((user) => (
+        <UserPanel
+          key={user.id}
+          token={token}
+          user={user}
+          isSelf={user.id === currentUserId}
+          onSessionExpired={onSessionExpired}
+        />
+      ))}
     </>
   );
 }

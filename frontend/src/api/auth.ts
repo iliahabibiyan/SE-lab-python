@@ -21,12 +21,18 @@ export async function login(nationalCode: string, password: string): Promise<Log
   }
 }
 
-// The user of the token, or null when the token is not valid any more.
-export async function fetchMe(token: string): Promise<User | null> {
+// "invalid": the server says the token is not valid any more (the user must log in again).
+// "unreachable": no answer, or a server error. The token may still be fine, so the user must NOT be logged out.
+export type MeResult = { kind: "ok"; user: User } | { kind: "invalid" } | { kind: "unreachable" };
+
+export async function fetchMe(token: string): Promise<MeResult> {
   try {
-    const { data } = await api.GET("/auth/me", { headers: authHeaders(token) });
-    return data ?? null;
+    const { data, response } = await api.GET("/auth/me", { headers: authHeaders(token) });
+    if (data) {
+      return { kind: "ok", user: data };
+    }
+    return response.status === 401 || response.status === 403 ? { kind: "invalid" } : { kind: "unreachable" };
   } catch {
-    return null;
+    return { kind: "unreachable" };
   }
 }

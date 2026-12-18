@@ -25,28 +25,37 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("accounts");
   const [registering, setRegistering] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [meUnreachable, setMeUnreachable] = useState(false);
+  const [attempt, setAttempt] = useState(0); // "Try again" loads the user again
 
   useEffect(() => {
     if (!token) {
       return;
     }
     let cancelled = false;
-    fetchMe(token).then((user) => {
+    fetchMe(token).then((result) => {
       if (cancelled) {
         return;
       }
-      if (user) {
-        setMe(user);
-      } else {
+      if (result.kind === "ok") {
+        setMe(result.user);
+      } else if (result.kind === "invalid") {
         clearToken(); // the token is not valid any more
         setTokenState(null);
         setNotice(SESSION_ENDED);
+      } else {
+        setMeUnreachable(true); // keep the token: the server may only be busy for a moment
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, attempt]);
+
+  function tryAgain() {
+    setMeUnreachable(false);
+    setAttempt((value) => value + 1);
+  }
 
   function logIn(newToken: string) {
     setToken(newToken);
@@ -59,6 +68,7 @@ export default function App() {
     clearToken();
     setTokenState(null);
     setMe(null);
+    setMeUnreachable(false);
     setTab("accounts");
     setNotice(message);
   }, []);
@@ -105,7 +115,22 @@ export default function App() {
           </div>
         )}
 
-        {token && !me && <p>Loading...</p>}
+        {token && !me && !meUnreachable && <p>Loading...</p>}
+        {token && !me && meUnreachable && (
+          <div className="notice notice-unknown auth" role="alert">
+            <p>
+              <strong>The server did not answer.</strong> You are still logged in. Try again in a moment.
+            </p>
+            <div className="actions">
+              <button type="button" onClick={tryAgain}>
+                Try again
+              </button>
+              <button type="button" className="secondary" onClick={logOut}>
+                Log out
+              </button>
+            </div>
+          </div>
+        )}
         {token && me && (
           <>
             <SessionWatch key={token} token={token} onExpired={sessionExpired} />
@@ -135,7 +160,7 @@ export default function App() {
               </>
             )}
             {tab === "profile" && <ProfileView token={token} userId={me.id} onSessionExpired={sessionExpired} />}
-            {tab === "staff" && <StaffConsole token={token} onSessionExpired={sessionExpired} />}
+            {tab === "staff" && <StaffConsole token={token} currentUserId={me.id} onSessionExpired={sessionExpired} />}
           </>
         )}
       </main>

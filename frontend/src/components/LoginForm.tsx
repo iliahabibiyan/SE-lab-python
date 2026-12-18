@@ -14,7 +14,7 @@ export function LoginForm({ onLoggedIn }: Props) {
     event.preventDefault();
     setBusy(true);
     setMessage(null);
-    const result = await login(nationalCode, password);
+    const result = await login(nationalCode.trim(), password);
     setBusy(false);
     if (result.ok) {
       onLoggedIn(result.token);

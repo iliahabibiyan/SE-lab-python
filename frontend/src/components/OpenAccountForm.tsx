@@ -9,6 +9,7 @@ type Props = {
   userId: string;
   onSessionExpired: () => void;
   onCheckAccounts: () => void; // reload the list of accounts
+  heading?: string;
 };
 
 type View =
@@ -20,7 +21,7 @@ type View =
 
 const TYPES: AccountType[] = ["CURRENT", "SAVINGS", "DEPOSIT"];
 
-export function OpenAccountForm({ token, userId, onSessionExpired, onCheckAccounts }: Props) {
+export function OpenAccountForm({ token, userId, onSessionExpired, onCheckAccounts, heading = "Open an account" }: Props) {
   // One key for one open form. The same form sent again carries the same key; a new form gets a new key.
   const [key, setKey] = useState(newIdempotencyKey);
   const [accountType, setAccountType] = useState<AccountType>("CURRENT");
@@ -63,7 +64,7 @@ export function OpenAccountForm({ token, userId, onSessionExpired, onCheckAccoun
 
   return (
     <form className="card" onSubmit={submit}>
-      <h2>Open an account</h2>
+      <h2>{heading}</h2>
       <label>
         Account type
         <select
