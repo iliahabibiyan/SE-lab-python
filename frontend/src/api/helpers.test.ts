@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { newIdempotencyKey } from "./idempotency";
 import { formatMoney } from "./money";
 import { toProblem } from "./problem";
+import { tokenExpiresAt } from "./session";
 
 describe("toProblem", () => {
   it("reads the code, the text and the wrong fields of an error answer", () => {
@@ -48,5 +49,18 @@ describe("formatMoney", () => {
   it("writes a whole number of Rial with separators and the currency", () => {
     expect(formatMoney(50000000, "IRR")).toBe("50,000,000 IRR");
     expect(formatMoney(0, "IRR")).toBe("0 IRR");
+  });
+});
+describe("tokenExpiresAt", () => {
+  it("reads the end of a token in milliseconds", () => {
+    const payload = btoa(JSON.stringify({ sub: "u1", exp: 1_800_000_000 })).replace(/=+$/, "");
+    expect(tokenExpiresAt(`h.${payload}.s`)).toBe(1_800_000_000_000);
+  });
+
+  it("gives null when there is no end or the token is not a token", () => {
+    const payload = btoa(JSON.stringify({ sub: "u1" })).replace(/=+$/, "");
+    expect(tokenExpiresAt(`h.${payload}.s`)).toBeNull();
+    expect(tokenExpiresAt("garbage")).toBeNull();
+    expect(tokenExpiresAt("")).toBeNull();
   });
 });

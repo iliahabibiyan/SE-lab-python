@@ -28,16 +28,30 @@ export function LoginForm({ onLoggedIn }: Props) {
       <h2>Log in</h2>
       <label>
         National code
-        <input value={nationalCode} onChange={(event) => setNationalCode(event.target.value)} required />
+        <input
+          value={nationalCode}
+          autoComplete="username"
+          inputMode="numeric"
+          onChange={(event) => setNationalCode(event.target.value)}
+          required
+        />
       </label>
       <label>
         Password
-        <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+        <input
+          type="password"
+          value={password}
+          autoComplete="current-password"
+          onChange={(event) => setPassword(event.target.value)}
+          required
+        />
       </label>
       <button type="submit" disabled={busy}>
         {busy ? "Logging in..." : "Log in"}
       </button>
-      {message && <p className="notice notice-refused">{message}</p>}
+      {message && <p className="notice notice-refused" role="alert">
+          {message}
+        </p>}
     </form>
   );
 }

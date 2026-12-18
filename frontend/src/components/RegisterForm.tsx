@@ -64,15 +64,15 @@ export function RegisterForm({ onDone }: Props) {
   }
 
   return (
-    <form className="card" onSubmit={submit}>
+    <form className="card form-grid" onSubmit={submit}>
       <h2>Create an account</h2>
-      <Field label="National code" value={form.national_code} disabled={locked} onChange={(v) => change("national_code", v)} />
-      <Field label="Name" value={form.name} disabled={locked} onChange={(v) => change("name", v)} />
-      <Field label="Birth date" type="date" value={form.birth_date} disabled={locked} onChange={(v) => change("birth_date", v)} />
-      <Field label="Phone number" value={form.phone_number} disabled={locked} onChange={(v) => change("phone_number", v)} />
-      <Field label="Address" value={form.address} disabled={locked} onChange={(v) => change("address", v)} />
-      <Field label="Postal code" value={form.postal_code} disabled={locked} onChange={(v) => change("postal_code", v)} />
-      <Field label="Password" type="password" value={form.password} disabled={locked} onChange={(v) => change("password", v)} />
+      <Field label="National code" value={form.national_code} disabled={locked} autoComplete="username" onChange={(v) => change("national_code", v)} />
+      <Field label="Name" value={form.name} disabled={locked} autoComplete="name" onChange={(v) => change("name", v)} />
+      <Field label="Birth date" type="date" value={form.birth_date} disabled={locked} autoComplete="bday" onChange={(v) => change("birth_date", v)} />
+      <Field label="Phone number" value={form.phone_number} disabled={locked} autoComplete="tel" onChange={(v) => change("phone_number", v)} />
+      <Field label="Address" value={form.address} disabled={locked} autoComplete="street-address" onChange={(v) => change("address", v)} />
+      <Field label="Postal code" value={form.postal_code} disabled={locked} autoComplete="postal-code" onChange={(v) => change("postal_code", v)} />
+      <Field label="Password" type="password" value={form.password} disabled={locked} autoComplete="new-password" onChange={(v) => change("password", v)} />
 
       {(view.state === "idle" || view.state === "refused" || view.state === "sending") && (
         <button type="submit" disabled={view.state === "sending"}>
@@ -88,12 +88,14 @@ export function RegisterForm({ onDone }: Props) {
             <strong>The result is not known yet.</strong> {view.reason}, so you may or may not be registered.
           </p>
           <p>Send the same request again: it is safe, you are not registered twice. Or try to log in.</p>
-          <button type="button" onClick={() => void send()}>
-            Send again
-          </button>{" "}
-          <button type="button" onClick={onDone}>
-            Go to login
-          </button>
+          <div className="actions">
+            <button type="button" onClick={() => void send()}>
+              Send again
+            </button>
+            <button type="button" className="secondary" onClick={onDone}>
+              Go to login
+            </button>
+          </div>
         </div>
       )}
 
@@ -103,9 +105,11 @@ export function RegisterForm({ onDone }: Props) {
             <strong>You are registered.</strong> You can log in now.
           </p>
           {view.replayed && <p>This is the answer of the first request again; you were not registered twice.</p>}
-          <button type="button" onClick={onDone}>
-            Go to login
-          </button>
+          <div className="actions">
+            <button type="button" onClick={onDone}>
+              Go to login
+            </button>
+          </div>
         </div>
       )}
     </form>

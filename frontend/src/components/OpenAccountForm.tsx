@@ -86,7 +86,7 @@ export function OpenAccountForm({ token, userId, onSessionExpired, onCheckAccoun
       )}
 
       {view.state === "refused" && (
-        <p className="notice notice-refused">
+        <p className="notice notice-refused" role="alert">
           The account was not opened ({view.code}): {view.detail}
         </p>
       )}
@@ -97,12 +97,14 @@ export function OpenAccountForm({ token, userId, onSessionExpired, onCheckAccoun
             <strong>The result is not known yet.</strong> {view.reason}, so the account may or may not have been opened.
           </p>
           <p>Check your accounts, or send the same request again: it is safe, a second account is not created.</p>
-          <button type="button" onClick={onCheckAccounts}>
-            Check my accounts
-          </button>{" "}
-          <button type="button" onClick={() => void send()}>
-            Send again
-          </button>
+          <div className="actions">
+            <button type="button" className="secondary" onClick={onCheckAccounts}>
+              Check my accounts
+            </button>
+            <button type="button" onClick={() => void send()}>
+              Send again
+            </button>
+          </div>
         </div>
       )}
 
@@ -113,9 +115,11 @@ export function OpenAccountForm({ token, userId, onSessionExpired, onCheckAccoun
             <span className={`status status-${view.account.status.toLowerCase()}`}>{view.account.status}</span>)
           </p>
           {view.replayed && <p>This is the answer of the first request again; no second account was created.</p>}
-          <button type="button" onClick={startNewForm}>
-            Open another account
-          </button>
+          <div className="actions">
+            <button type="button" className="secondary" onClick={startNewForm}>
+              Open another account
+            </button>
+          </div>
         </div>
       )}
     </form>

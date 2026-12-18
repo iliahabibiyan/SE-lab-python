@@ -4,13 +4,21 @@ type Props = {
   onChange: (value: string) => void;
   type?: string;
   disabled?: boolean;
+  autoComplete?: string; // what a browser or a password manager may fill in
 };
 
-export function Field({ label, value, onChange, type = "text", disabled = false }: Props) {
+export function Field({ label, value, onChange, type = "text", disabled = false, autoComplete }: Props) {
   return (
     <label>
       {label}
-      <input type={type} value={value} disabled={disabled} required onChange={(event) => onChange(event.target.value)} />
+      <input
+        type={type}
+        value={value}
+        disabled={disabled}
+        autoComplete={autoComplete}
+        required
+        onChange={(event) => onChange(event.target.value)}
+      />
     </label>
   );
 }

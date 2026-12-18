@@ -62,7 +62,7 @@ export function UserPanel({ token, user: first, onSessionExpired }: Props) {
 
   return (
     <section className="card">
-      <h3>
+      <h3 className="inline">
         {user.name} <StatusBadge status={user.status} />
       </h3>
       <dl>
@@ -71,7 +71,7 @@ export function UserPanel({ token, user: first, onSessionExpired }: Props) {
         <dt>Role</dt>
         <dd>{user.role}</dd>
         <dt>User id</dt>
-        <dd>{user.id}</dd>
+        <dd className="mono">{user.id}</dd>
       </dl>
 
       <form className="inline" onSubmit={apply}>
