@@ -2,7 +2,7 @@
 
 import os
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db, run_migrations
 from app.errors import ApiError, register_error_handlers
 from app.events import start_outbox_relay
+from app.metrics import MetricsMiddleware, metrics_response
 from app.middleware import correlation_middleware
 from app.routers import accounts, auth, transfer_check, users
 from app.seed import seed_demo_data
@@ -36,6 +37,7 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["X-Correlation-ID"],
 )
+app.add_middleware(MetricsMiddleware)  # added last = outermost: it measures the whole request, CORS included
 register_error_handlers(app)
 app.include_router(users.router)
 app.include_router(auth.router)
@@ -46,6 +48,12 @@ app.include_router(transfer_check.router)
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/metrics", include_in_schema=False)
+async def metrics() -> Response:
+    """For Prometheus. Not part of the API contract, and nginx of the frontend does not forward it."""
+    return metrics_response()
 
 
 @app.get("/ready")

@@ -13,6 +13,9 @@
 | [events/](events/) | مستند رخدادهای منتشرشده |
 | [diagrams/](diagrams/) | دیاگرام‌های توالی |
 | [contracts/](contracts/) | قراردادهای OpenAPI بین S1 و همسایه‌ها |
+| [performance.md](performance.md) | کارایی: الزام، خط مبنا، فرضیه، شاهد، بهبود و نتیجه (جلسه ۱۱) |
+| [dashboards/](dashboards/) | داشبورد Grafana (JSON) |
+| [perf/](perf/) | عکس‌ها و Flame Graph شاهدهای کارایی |
 | [reports/](reports/) | گزارش جلسات |
 
 قرارداد اصلی API خود S1 در `../openapi/account.yaml` است.
