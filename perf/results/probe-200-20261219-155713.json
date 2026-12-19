@@ -1,0 +1,16 @@
+{
+  "name": "probe-200",
+  "time": "2026-12-19T15:57:13.204Z",
+  "offered_rps": 200,
+  "duration_s": 60,
+  "p50_ms": 1.8,
+  "p95_ms": 2.2,
+  "p99_ms": 3.2,
+  "max_ms": 34.5,
+  "throughput_rps": 200,
+  "error_rate": 0,
+  "dropped_iterations": 0,
+  "nfr_p95_ms": 100,
+  "thresholds_ok": true,
+  "nfr_met": true
+}
