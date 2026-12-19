@@ -22,3 +22,22 @@ bash perf/run.sh k6/transfer-check.js 3 -e NAME=baseline -e BASE_URL=http://s1:8
 ```
 
 The tokens in `pairs.tsv` live 8 hours: make the file again on the next day.
+
+## Above the capacity of the service
+
+At a rate the service cannot carry, it can stop answering and stay that way (see `docs/performance.md`). Then give `run.sh` a reset, so every run starts clean:
+
+```bash
+RESET_CMD="docker compose restart s1" bash perf/run.sh k6/transfer-check.js 3 -e NAME=baseline-600 -e BASE_URL=http://s1:8081/api/v1 -e RATE=600 -e P95_MS=100
+```
+
+## Profile with py-spy
+
+The `s1` container may use ptrace (`cap_add: SYS_PTRACE` in `compose.yaml`). py-spy is not in the image; install it in the running container (it stays until the container is made again, `restart` keeps it):
+
+```bash
+docker compose exec -u root s1 pip install py-spy
+docker compose exec -u root s1 py-spy dump --pid 1                         # the stack of every thread, right now
+docker compose exec -u root s1 py-spy record --pid 1 -d 30 -f flamegraph -o /tmp/profile.svg
+docker compose cp s1:/tmp/profile.svg docs/perf/profile-before.svg
+```
