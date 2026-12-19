@@ -1,0 +1,16 @@
+{
+  "name": "probe-600",
+  "time": "2026-12-19T16:08:35.501Z",
+  "offered_rps": 600,
+  "duration_s": 45,
+  "p50_ms": 1.5,
+  "p95_ms": 30.9,
+  "p99_ms": 83.4,
+  "max_ms": 30894.9,
+  "throughput_rps": 238,
+  "error_rate": 0.0035,
+  "dropped_iterations": 10348,
+  "nfr_p95_ms": 100,
+  "thresholds_ok": false,
+  "nfr_met": false
+}
