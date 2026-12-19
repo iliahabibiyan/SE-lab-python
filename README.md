@@ -136,6 +136,7 @@ tests/             تست‌های pytest (tests/postgres روی PostgreSQL وا
 tests-api/         درخواست‌های Bruno
 frontend/          React + Vite + TypeScript (+ Dockerfile و nginx.conf)
 monitoring/        تنظیم Prometheus و Grafana (جلسه ۱۱)
+perf/              داده و اسکریپت‌های تست بار با k6 (جلسه ۱۱)
 scripts/           ابزار کمکی (verify_health.py)
 .github/           CI، Release، قالب PR، CODEOWNERS
 ```

@@ -25,3 +25,7 @@ dist/
 build/
 coverage/
 fire-results/
+
+# Load test (session 11): the data file holds tokens; a smoke run is not a result
+perf/data/
+perf/results/smoke-*
