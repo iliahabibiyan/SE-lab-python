@@ -94,6 +94,29 @@ services:
       s1:
         condition: service_healthy
 
+  # Session 11: metrics and dashboard. Open http://localhost:9090/targets (job s1 must be UP) and http://localhost:3000.
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    environment:
+      # no login: this is allowed only because the port below is open to this machine alone
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docs/dashboards:/var/lib/grafana/dashboards:ro # the dashboard lives in docs/dashboards
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+
   frontend:
     build: ./frontend
     ports:

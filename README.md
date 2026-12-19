@@ -25,6 +25,8 @@ docker compose up --build
 | Swagger UI | http://localhost:8081/docs |
 | فرانت‌اند (nginx) | http://localhost:8080 |
 | RabbitMQ (رابط مدیریت؛ کاربر و رمز `labbank`) | http://localhost:15672 |
+| Prometheus (فقط از همین دستگاه؛ `/targets` باید `s1` را UP نشان بدهد) | http://localhost:9090 |
+| Grafana (بدون ورود؛ فقط از همین دستگاه؛ داشبورد «S1 (accounts and customers): RED») | http://localhost:3000 |
 | PostgreSQL (فقط از همین دستگاه) | 127.0.0.1:5432 |
 
 همراه S1، یک **Stub از S2** (Prism، ساخته‌شده از `docs/contracts/s2-ledger.openapi.yaml`) بالا می‌آید تا S1 تنها هم کار کند.
@@ -113,6 +115,9 @@ alembic downgrade -1
 مایگریشن مرج‌شده هرگز ویرایش نمی‌شود. بعد از مرج، هش فایل جدید را به `FROZEN` در `tests/test_migrations.py` اضافه کنید:
 `python -c "import hashlib,pathlib; p=pathlib.Path('alembic/versions/0013_<name>.py'); print(hashlib.sha256(p.read_text(encoding='utf-8').replace('\r\n','\n').strip().encode()).hexdigest())"`
 
+## متریک و داشبورد (جلسه ۱۱)
+`GET /metrics` (روی پورت سرویس، نه از راه nginx) یک Histogram به نام `http_request_duration_seconds` با برچسب‌های `method`، `route` (الگوی مسیر، مثل `/api/v1/accounts/{account_id}`) و `status` می‌دهد؛ نرخ، خطا و زمان پاسخ از همین یکی به دست می‌آیند. Prometheus آن را هر ۵ ثانیه می‌خواند و Grafana داشبورد `docs/dashboards/s1-red-dashboard.json` را نشان می‌دهد. سرویس با یک Worker اجرا می‌شود؛ با چند Worker باید `PROMETHEUS_MULTIPROC_DIR` را روشن کرد. نتیجه‌ی اندازه‌گیری‌ها: [`docs/performance.md`](docs/performance.md).
+
 ## رخدادها
 S1 رخداد `AccountStatusChanged` را وقتی وضعیت یک حساب عوض می‌شود با الگوی Transactional Outbox روی Exchange پایدار `labbank.events` (کلید `account.AccountStatusChanged`) منتشر می‌کند. جزئیات: [`docs/events/account-status-changed.md`](docs/events/account-status-changed.md).
 
@@ -130,6 +135,7 @@ docs/              مستندات (system-overview، user-stories، ADR، رخد
 tests/             تست‌های pytest (tests/postgres روی PostgreSQL واقعی)
 tests-api/         درخواست‌های Bruno
 frontend/          React + Vite + TypeScript (+ Dockerfile و nginx.conf)
+monitoring/        تنظیم Prometheus و Grafana (جلسه ۱۱)
 scripts/           ابزار کمکی (verify_health.py)
 .github/           CI، Release، قالب PR، CODEOWNERS
 ```

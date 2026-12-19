@@ -1,0 +1,11 @@
+# Prometheus for the local Compose of S1 (session 11).
+# It reads /metrics of the service every 5 seconds. Open http://localhost:9090/targets: the job "s1" must be UP.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: s1
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["s1:8081"] # the Compose service name and the port inside the container
