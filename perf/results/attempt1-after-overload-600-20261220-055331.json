@@ -1,0 +1,16 @@
+{
+  "name": "after-overload-600",
+  "time": "2026-12-20T05:53:31.406Z",
+  "offered_rps": 600,
+  "duration_s": 30,
+  "p50_ms": 1.7,
+  "p95_ms": 30.7,
+  "p99_ms": 44.7,
+  "max_ms": 64.6,
+  "throughput_rps": 600,
+  "error_rate": 0,
+  "dropped_iterations": 0,
+  "nfr_p95_ms": 100,
+  "thresholds_ok": true,
+  "nfr_met": true
+}

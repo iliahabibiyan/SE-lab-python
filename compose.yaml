@@ -19,6 +19,8 @@ x-s1-environment: &s1-environment
   RABBITMQ_URL: amqp://${RABBITMQ_USER:-labbank}:${RABBITMQ_PASSWORD:-labbank}@rabbitmq:5672/
   RABBITMQ_TIMEOUT_MS: ${RABBITMQ_TIMEOUT_MS:-2000}
   OUTBOX_INTERVAL_SECONDS: ${OUTBOX_INTERVAL_SECONDS:-0.5}
+  MAX_IN_FLIGHT: ${MAX_IN_FLIGHT:-} # empty = the default of the code (app/admission.py)
+  MAX_QUEUE_WAIT_SECONDS: ${MAX_QUEUE_WAIT_SECONDS:-}
 
 services:
   db:
@@ -59,7 +61,7 @@ services:
   s2:
     # stub of S2 (Ledger), made from the contracts of the calls S1 -> S2
     image: stoplight/prism:5
-    command: mock -h 0.0.0.0 -p 8082 /contracts/s2-ledger.openapi.yaml
+    command: mock -h 0.0.0.0 -p 8082 --multiprocess=false /contracts/s2-ledger.openapi.yaml
     volumes:
       - ./docs/contracts/s2-ledger.openapi.yaml:/contracts/s2-ledger.openapi.yaml:ro
 

@@ -12,8 +12,17 @@ DATABASE_URL = os.getenv(
 )
 ALEMBIC_DIR = Path(__file__).resolve().parent.parent / "alembic"
 
-_connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-engine = create_engine(DATABASE_URL, pool_pre_ping=True, connect_args=_connect_args)
+# The size of the pool of connections, written out so that app/admission.py can stay below it (session 11).
+# All 15 connections are kept open for good (MAX_OVERFLOW = 0). Before, 5 were kept and 10 more were made when needed
+# and closed after one use: under load that was thousands of new connections (3303 in one minute), each of them
+# costing the database a new process and a password check.
+POOL_SIZE = 15
+MAX_OVERFLOW = 0
+
+_is_sqlite = DATABASE_URL.startswith("sqlite")
+_connect_args = {"check_same_thread": False} if _is_sqlite else {}
+_pool_args = {} if _is_sqlite else {"pool_size": POOL_SIZE, "max_overflow": MAX_OVERFLOW}
+engine = create_engine(DATABASE_URL, pool_pre_ping=True, connect_args=_connect_args, **_pool_args)
 SessionLocal = sessionmaker(bind=engine, autoflush=False)
 
 

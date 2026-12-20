@@ -1,0 +1,16 @@
+{
+  "name": "after-50",
+  "time": "2026-12-20T05:50:56.691Z",
+  "offered_rps": 50,
+  "duration_s": 180,
+  "p50_ms": 4.9,
+  "p95_ms": 6.9,
+  "p99_ms": 8.8,
+  "max_ms": 112.8,
+  "throughput_rps": 50,
+  "error_rate": 0,
+  "dropped_iterations": 0,
+  "nfr_p95_ms": 100,
+  "thresholds_ok": true,
+  "nfr_met": true
+}
