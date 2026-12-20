@@ -1,0 +1,101 @@
+import asyncio
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from prometheus_client import REGISTRY
+
+from app.admission import AdmissionControlMiddleware, check_limit_fits_the_pool
+from app.metrics import MetricsMiddleware
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
+def make_app(limit: int, max_wait: float) -> FastAPI:
+    app = FastAPI()
+    app.add_middleware(AdmissionControlMiddleware, limit=limit, max_wait=max_wait)
+    app.add_middleware(MetricsMiddleware)
+
+    @app.get("/slow")
+    async def slow():
+        await asyncio.sleep(0.3)
+        return {"ok": True}
+
+    @app.get("/fast")
+    async def fast():
+        return {"ok": True}
+
+    @app.get("/boom")
+    async def boom():
+        raise RuntimeError("unexpected")
+
+    @app.get("/health")
+    async def health():
+        return {"status": "ok"}
+
+    return app
+
+
+def client_for(app: FastAPI) -> httpx.AsyncClient:
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    return httpx.AsyncClient(transport=transport, base_url="http://test")
+
+
+def sample(name: str, labels: dict | None = None) -> float:
+    return REGISTRY.get_sample_value(name, labels or {}) or 0.0
+
+
+@pytest.mark.anyio
+async def test_requests_over_the_limit_get_503_after_the_wait_and_are_counted():
+    rejected_before = sample("http_requests_rejected_total")
+    labels = {"method": "GET", "route": "rejected", "status": "503"}
+    series_before = sample("http_request_duration_seconds_count", labels)
+
+    async with client_for(make_app(limit=2, max_wait=0.05)) as client:
+        responses = await asyncio.gather(*(client.get("/slow") for _ in range(5)))
+
+    assert sorted(r.status_code for r in responses) == [200, 200, 503, 503, 503]
+    refused = next(r for r in responses if r.status_code == 503)
+    assert refused.headers["retry-after"] == "1"
+    assert refused.headers["content-type"].startswith("application/problem+json")
+    assert refused.json()["code"] == "SERVICE_UNAVAILABLE"
+    assert sample("http_requests_rejected_total") == rejected_before + 3
+    assert sample("http_request_duration_seconds_count", labels) == series_before + 3
+
+
+@pytest.mark.anyio
+async def test_a_request_waits_for_a_free_place_when_it_is_short():
+    async with client_for(make_app(limit=1, max_wait=1.0)) as client:
+        first = asyncio.create_task(client.get("/slow"))
+        await asyncio.sleep(0.05)  # the first request holds the only place
+        second = await client.get("/slow")  # waits about 0.25 s, then goes in
+        assert (await first).status_code == 200
+    assert second.status_code == 200
+
+
+@pytest.mark.anyio
+async def test_health_is_answered_even_when_the_service_is_full():
+    async with client_for(make_app(limit=1, max_wait=0.05)) as client:
+        busy = asyncio.create_task(client.get("/slow"))
+        await asyncio.sleep(0.05)  # the only place is taken
+        assert (await client.get("/health")).status_code == 200
+        assert (await client.get("/fast")).status_code == 503  # not exempt
+        assert (await busy).status_code == 200
+
+
+@pytest.mark.anyio
+async def test_the_place_is_given_back_when_the_request_fails():
+    async with client_for(make_app(limit=1, max_wait=0.05)) as client:
+        for _ in range(3):
+            assert (await client.get("/boom")).status_code == 500
+        assert (await client.get("/fast")).status_code == 200  # a lost place would give 503 here
+
+
+def test_a_limit_that_brings_the_deadlock_back_is_refused():
+    check_limit_fits_the_pool(12, 15)
+    for limit in (0, 14, 15, 40):
+        with pytest.raises(ValueError):
+            check_limit_fits_the_pool(limit, 15)

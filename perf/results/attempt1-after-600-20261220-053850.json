@@ -1,0 +1,16 @@
+{
+  "name": "after-600",
+  "time": "2026-12-20T05:38:50.554Z",
+  "offered_rps": 600,
+  "duration_s": 180,
+  "p50_ms": 508.8,
+  "p95_ms": 533.4,
+  "p99_ms": 559.5,
+  "max_ms": 774.4,
+  "throughput_rps": 600,
+  "error_rate": 0.2065,
+  "dropped_iterations": 3,
+  "nfr_p95_ms": 100,
+  "thresholds_ok": false,
+  "nfr_met": false
+}

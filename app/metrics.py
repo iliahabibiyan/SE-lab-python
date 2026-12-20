@@ -12,7 +12,7 @@ count alone and the graphs would jump: then PROMETHEUS_MULTIPROC_DIR is needed (
 
 import time
 
-from prometheus_client import CONTENT_TYPE_LATEST, Histogram, generate_latest
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -25,6 +25,11 @@ REQUEST_DURATION = Histogram(
     "Duration of the HTTP requests of S1",
     ["method", "route", "status"],
     buckets=BUCKETS,
+)
+
+REQUESTS_REJECTED = Counter(
+    "http_requests_rejected_total",
+    "Requests answered with 503 because too many requests were inside the service (app/admission.py)",
 )
 
 
@@ -56,11 +61,8 @@ class MetricsMiddleware:
             await self.app(scope, receive, send_and_remember_status)
         finally:
             route = scope.get("route")  # the router puts the matched route into the scope
-            REQUEST_DURATION.labels(
-                scope["method"],
-                route.path if route is not None else "unmatched",
-                str(status),
-            ).observe(time.perf_counter() - started)
+            label = scope.get("metrics_route") or (route.path if route is not None else "unmatched")
+            REQUEST_DURATION.labels(scope["method"], label, str(status)).observe(time.perf_counter() - started)
 
 
 def metrics_response() -> Response:
