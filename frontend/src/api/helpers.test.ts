@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { newIdempotencyKey } from "./idempotency";
 import { formatMoney } from "./money";
 import { toProblem } from "./problem";
-import { tokenExpiresAt } from "./session";
+import { tokenExpiresAt, tokenUserId } from "./session";
 
 describe("toProblem", () => {
   it("reads the code, the text and the wrong fields of an error answer", () => {
@@ -62,5 +62,18 @@ describe("tokenExpiresAt", () => {
     expect(tokenExpiresAt(`h.${payload}.s`)).toBeNull();
     expect(tokenExpiresAt("garbage")).toBeNull();
     expect(tokenExpiresAt("")).toBeNull();
+  });
+});
+
+describe("tokenUserId", () => {
+  it("reads the user id of a token", () => {
+    const payload = btoa(JSON.stringify({ sub: "0192a7e4-6b1d", exp: 1_800_000_000 })).replace(/=+$/, "");
+    expect(tokenUserId(`h.${payload}.s`)).toBe("0192a7e4-6b1d");
+  });
+
+  it("gives null when there is no id or the token is not a token", () => {
+    const payload = btoa(JSON.stringify({ exp: 1_800_000_000 })).replace(/=+$/, "");
+    expect(tokenUserId(`h.${payload}.s`)).toBeNull();
+    expect(tokenUserId("garbage")).toBeNull();
   });
 });
