@@ -70,6 +70,8 @@ services:
       SEED_DATA: ${SEED_DATA:-1}
     cpus: "2" # session 11: fixed resources, so every run is comparable
     mem_limit: 1g
+    cap_add:
+      - SYS_PTRACE # session 11: py-spy (the stacks of all threads, flame graph) needs it. For local profiling only.
     ports:
       - "${S1_PORT:-8081}:8081"
     healthcheck:
