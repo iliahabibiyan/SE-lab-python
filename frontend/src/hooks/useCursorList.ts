@@ -13,12 +13,21 @@ export function useCursorList<T>(fetchPage: FetchPage<T>, reloadKey: unknown, on
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
-  const generation = useRef(0); // an answer of an older load must not change the list
+  const generation = useRef(0); // a load that starts later makes the answer of an older "More" useless
+  const mounted = useRef(true);
 
   useEffect(() => {
-    const mine = ++generation.current;
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false; // set by the cleanup: a reload or the end of the component
+    generation.current += 1;
     fetchPage(null).then((answer) => {
-      if (mine !== generation.current) {
+      if (cancelled) {
         return;
       }
       if (answer.kind === "expired") {
@@ -32,7 +41,7 @@ export function useCursorList<T>(fetchPage: FetchPage<T>, reloadKey: unknown, on
       }
     });
     return () => {
-      generation.current++;
+      cancelled = true;
     };
   }, [fetchPage, reloadKey, onExpired]);
 
@@ -44,7 +53,7 @@ export function useCursorList<T>(fetchPage: FetchPage<T>, reloadKey: unknown, on
     setLoadingMore(true);
     const answer = await fetchPage(cursor);
     setLoadingMore(false);
-    if (mine !== generation.current) {
+    if (!mounted.current || mine !== generation.current) {
       return;
     }
     if (answer.kind === "expired") {
