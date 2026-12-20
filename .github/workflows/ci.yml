@@ -90,7 +90,7 @@ jobs:
             -e P95_MS=300 k6/transfer-check.js
       - name: Logs on failure
         if: failure()
-        run: docker compose logs --tail 200 s1 db
+        run: docker compose logs --tail 200 s1 db s2 rabbitmq
 
   contract:
     runs-on: ubuntu-latest

@@ -61,7 +61,7 @@ services:
   s2:
     # stub of S2 (Ledger), made from the contracts of the calls S1 -> S2
     image: stoplight/prism:5
-    command: mock -h 0.0.0.0 -p 8082 /contracts/s2-ledger.openapi.yaml
+    command: mock -h 0.0.0.0 -p 8082 --multiprocess=false /contracts/s2-ledger.openapi.yaml
     volumes:
       - ./docs/contracts/s2-ledger.openapi.yaml:/contracts/s2-ledger.openapi.yaml:ro
 
