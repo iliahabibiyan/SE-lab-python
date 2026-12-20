@@ -37,8 +37,8 @@ export default function () {
     });
   check(res, {
     'status is 200': (r) => r.status === 200,
-    'source is active': (r) => r.json('source.active') === true,
-    'destination is found': (r) => r.json('destination.found') === true,
+    'source is active': (r) => r.status === 200 && r.json('source.active') === true,
+    'destination is found': (r) => r.status === 200 && r.json('destination.found') === true,
   });
 }
 
