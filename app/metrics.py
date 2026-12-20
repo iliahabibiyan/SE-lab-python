@@ -18,7 +18,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 # 0.1 is a bucket because the requirement of S1 is "p95 below 100 ms" (ACC-NFR-01). Without a bucket at the requirement,
 # a p95 that falls between two buckets is only a guess.
-BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 1.0, 2.0, 5.0)
+BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1.0, 2.0, 5.0)
 
 REQUEST_DURATION = Histogram(
     "http_request_duration_seconds",

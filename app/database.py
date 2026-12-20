@@ -13,9 +13,11 @@ DATABASE_URL = os.getenv(
 ALEMBIC_DIR = Path(__file__).resolve().parent.parent / "alembic"
 
 # The size of the pool of connections, written out so that app/admission.py can stay below it (session 11).
-# These are the values SQLAlchemy used before: 5 connections, 10 more when needed.
-POOL_SIZE = 5
-MAX_OVERFLOW = 10
+# All 15 connections are kept open for good (MAX_OVERFLOW = 0). Before, 5 were kept and 10 more were made when needed
+# and closed after one use: under load that was thousands of new connections (3303 in one minute), each of them
+# costing the database a new process and a password check.
+POOL_SIZE = 15
+MAX_OVERFLOW = 0
 
 _is_sqlite = DATABASE_URL.startswith("sqlite")
 _connect_args = {"check_same_thread": False} if _is_sqlite else {}

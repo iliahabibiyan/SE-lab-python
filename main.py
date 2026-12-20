@@ -29,8 +29,9 @@ async def lifespan(app: FastAPI):
             relay.stop()
 
 
-# Session 11: no more requests inside the service than the pool of database connections can carry (app/admission.py).
-MAX_IN_FLIGHT = int(os.getenv("MAX_IN_FLIGHT") or POOL_SIZE + MAX_OVERFLOW - 3)
+# Session 11: few requests inside the service at the same time, and always fewer than the pool of database connections
+# can carry (app/admission.py).
+MAX_IN_FLIGHT = int(os.getenv("MAX_IN_FLIGHT") or 4)  # measured: 4 is better than 6 and 12 (docs/performance.md)
 MAX_QUEUE_WAIT_SECONDS = float(os.getenv("MAX_QUEUE_WAIT_SECONDS") or 0.5)
 check_limit_fits_the_pool(MAX_IN_FLIGHT, POOL_SIZE + MAX_OVERFLOW)
 

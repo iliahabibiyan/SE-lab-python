@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from prometheus_client import REGISTRY
 
 from app.admission import AdmissionControlMiddleware, check_limit_fits_the_pool
+from app.database import MAX_OVERFLOW
 from app.metrics import MetricsMiddleware
 
 
@@ -99,3 +100,22 @@ def test_a_limit_that_brings_the_deadlock_back_is_refused():
     for limit in (0, 14, 15, 40):
         with pytest.raises(ValueError):
             check_limit_fits_the_pool(limit, 15)
+
+
+def test_the_pool_keeps_all_its_connections_open():
+    # a connection beyond the pool is made for one use and closed: 3303 of them in a minute (docs/performance.md)
+    assert MAX_OVERFLOW == 0
+
+
+def test_a_new_event_loop_gets_its_own_places():
+    # TestClient makes a new event loop for every request: one semaphore for all of them failed with
+    # "bound to a different event loop" as soon as a request had to wait (the tests with parallel requests)
+    app = make_app(limit=1, max_wait=0.05)
+
+    async def two_slow_requests():
+        async with client_for(app) as client:
+            responses = await asyncio.gather(client.get("/slow"), client.get("/slow"))
+        return sorted(r.status_code for r in responses)
+
+    assert asyncio.run(two_slow_requests()) == [200, 503]
+    assert asyncio.run(two_slow_requests()) == [200, 503]

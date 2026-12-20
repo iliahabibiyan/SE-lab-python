@@ -7,12 +7,15 @@ pool. Nobody can go on: the service stops answering, and it does not recover by 
 
 A request that is not yet inside has no thread and no connection, so it can wait without blocking anybody. When fewer
 requests are inside than the pool has connections, a request inside never waits for a connection and the circle cannot
-close. A request that waits longer than `max_wait` seconds gets 503 and Retry-After, instead of a wait without end.
+close. The default is 4: with 12 the service was slower at 600 requests per second than with 4
+(docs/performance.md). A request that waits longer than `max_wait` seconds gets 503 and Retry-After,
+instead of a wait without end.
 
 /health, /ready and /metrics are not counted: an overloaded service must still be able to say that it is.
 """
 
 import asyncio
+from weakref import WeakKeyDictionary
 
 from starlette.requests import Request
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -33,16 +36,28 @@ def check_limit_fits_the_pool(limit: int, pool_capacity: int) -> None:
 class AdmissionControlMiddleware:
     def __init__(self, app: ASGIApp, limit: int, max_wait: float) -> None:
         self.app = app
+        self.limit = limit
         self.max_wait = max_wait
-        self.slots = asyncio.Semaphore(limit)
+        # One semaphore for each event loop. The service has one loop, so for it this is one limit for all requests.
+        # The tests make a new loop for every request (TestClient), and a semaphore that has waited in one loop cannot
+        # be used in another ("bound to a different event loop").
+        self.slots_of_loop: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = WeakKeyDictionary()
+
+    def slots_for_this_loop(self) -> asyncio.Semaphore:
+        loop = asyncio.get_running_loop()
+        slots = self.slots_of_loop.get(loop)
+        if slots is None:
+            slots = self.slots_of_loop.setdefault(loop, asyncio.Semaphore(self.limit))
+        return slots
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["path"] in EXEMPT_PATHS:
             await self.app(scope, receive, send)
             return
 
+        slots = self.slots_for_this_loop()
         try:
-            await asyncio.wait_for(self.slots.acquire(), self.max_wait)
+            await asyncio.wait_for(slots.acquire(), self.max_wait)
         except TimeoutError:
             REQUESTS_REJECTED.inc()
             scope["metrics_route"] = "rejected"  # the router never saw this request: name it for the metrics
@@ -60,4 +75,4 @@ class AdmissionControlMiddleware:
         try:
             await self.app(scope, receive, send)
         finally:
-            self.slots.release()
+            slots.release()
