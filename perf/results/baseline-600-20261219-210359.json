@@ -1,0 +1,16 @@
+{
+  "name": "baseline-600",
+  "time": "2026-12-19T21:03:59.312Z",
+  "offered_rps": 600,
+  "duration_s": 180,
+  "p50_ms": 1.6,
+  "p95_ms": 60000.4,
+  "p99_ms": 60000.9,
+  "max_ms": 60017.6,
+  "throughput_rps": 231.1,
+  "error_rate": 0.2894,
+  "dropped_iterations": 63000,
+  "nfr_p95_ms": 100,
+  "thresholds_ok": false,
+  "nfr_met": false
+}
