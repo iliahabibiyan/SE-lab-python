@@ -26,6 +26,27 @@ export async function findAccounts(
   }
 }
 
+export type AccountPage = { items: Account[]; next_cursor: string | null };
+
+// One page of accounts (GEN-09): pass the next_cursor of the previous page, or null for the first page.
+export async function findAccountsPage(
+  token: string,
+  filter: { userId?: string },
+  cursor: string | null,
+  limit: number,
+): Promise<ApiResult<AccountPage>> {
+  try {
+    const { data, error, response } = await api.GET("/accounts", {
+      params: { query: { user_id: filter.userId, limit, cursor: cursor ?? undefined } },
+      headers: authHeaders(token),
+    });
+    const page = data ? { items: data.items, next_cursor: data.next_cursor ?? null } : undefined;
+    return toResult(page, error, response.status);
+  } catch {
+    return NO_ANSWER;
+  }
+}
+
 export async function getTransferLimit(token: string, accountId: string): Promise<ApiResult<Money>> {
   try {
     const { data, error, response } = await api.GET("/accounts/{account_id}/transfer-limit", {

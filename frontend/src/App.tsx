@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { fetchMe } from "./api/auth";
 import type { User } from "./api/auth";
-import { clearToken, getToken, setToken } from "./api/session";
+import { clearToken, getToken, setToken, tokenUserId } from "./api/session";
 import { AccountList } from "./components/AccountList";
 import { LoginForm } from "./components/LoginForm";
 import { OpenAccountForm } from "./components/OpenAccountForm";
@@ -10,8 +10,10 @@ import { RegisterForm } from "./components/RegisterForm";
 import { ServiceStatus } from "./components/ServiceStatus";
 import { SessionWatch } from "./components/SessionWatch";
 import { ShebaSearch } from "./components/ShebaSearch";
-import { StaffConsole } from "./components/StaffConsole";
 import "./styles.css";
+
+// Only staff open this tab, so its code is loaded when they do (a smaller first download for everybody else).
+const StaffConsole = lazy(() => import("./components/StaffConsole").then((module) => ({ default: module.StaffConsole })));
 
 type Tab = "accounts" | "profile" | "staff";
 
@@ -21,6 +23,7 @@ const SESSION_ENDED = "Your session has ended. Please log in again.";
 export default function App() {
   const [token, setTokenState] = useState<string | null>(getToken);
   const [me, setMe] = useState<User | null>(null);
+  const userId = token ? tokenUserId(token) : null; // known at once, so the accounts are asked while /auth/me is on its way
   const [refreshKey, setRefreshKey] = useState(0);
   const [tab, setTab] = useState<Tab>("accounts");
   const [registering, setRegistering] = useState(false);
@@ -131,36 +134,42 @@ export default function App() {
             </div>
           </div>
         )}
-        {token && me && (
+        {token && (
           <>
-            <SessionWatch key={token} token={token} onExpired={sessionExpired} />
-            <nav className="tabs" aria-label="Sections">
-              <button type="button" aria-pressed={tab === "accounts"} onClick={() => setTab("accounts")}>
-                Accounts
-              </button>
-              <button type="button" aria-pressed={tab === "profile"} onClick={() => setTab("profile")}>
-                Profile
-              </button>
-              {STAFF_ROLES.includes(me.role) && (
-                <button type="button" aria-pressed={tab === "staff"} onClick={() => setTab("staff")}>
-                  Staff
+            {me && <SessionWatch key={token} token={token} onExpired={sessionExpired} />}
+            {me && (
+              <nav className="tabs" aria-label="Sections">
+                <button type="button" aria-pressed={tab === "accounts"} onClick={() => setTab("accounts")}>
+                  Accounts
                 </button>
-              )}
-            </nav>
-            {tab === "accounts" && (
-              <>
-                <OpenAccountForm
-                  token={token}
-                  userId={me.id}
-                  onSessionExpired={sessionExpired}
-                  onCheckAccounts={() => setRefreshKey((value) => value + 1)}
-                />
-                <AccountList token={token} userId={me.id} refreshKey={refreshKey} onSessionExpired={sessionExpired} />
-                <ShebaSearch token={token} onSessionExpired={sessionExpired} />
-              </>
+                <button type="button" aria-pressed={tab === "profile"} onClick={() => setTab("profile")}>
+                  Profile
+                </button>
+                {STAFF_ROLES.includes(me.role) && (
+                  <button type="button" aria-pressed={tab === "staff"} onClick={() => setTab("staff")}>
+                    Staff
+                  </button>
+                )}
+              </nav>
             )}
-            {tab === "profile" && <ProfileView token={token} userId={me.id} onSessionExpired={sessionExpired} />}
-            {tab === "staff" && <StaffConsole token={token} currentUserId={me.id} onSessionExpired={sessionExpired} />}
+            {me && tab === "accounts" && (
+              <OpenAccountForm
+                token={token}
+                userId={me.id}
+                onSessionExpired={sessionExpired}
+                onCheckAccounts={() => setRefreshKey((value) => value + 1)}
+              />
+            )}
+            {userId && tab === "accounts" && (
+              <AccountList token={token} userId={userId} refreshKey={refreshKey} onSessionExpired={sessionExpired} />
+            )}
+            {me && tab === "accounts" && <ShebaSearch token={token} onSessionExpired={sessionExpired} />}
+            {me && tab === "profile" && <ProfileView token={token} userId={me.id} onSessionExpired={sessionExpired} />}
+            {me && tab === "staff" && (
+              <Suspense fallback={<p>Loading...</p>}>
+                <StaffConsole token={token} currentUserId={me.id} onSessionExpired={sessionExpired} />
+              </Suspense>
+            )}
           </>
         )}
       </main>
