@@ -12,24 +12,19 @@ count alone and the graphs would jump: then PROMETHEUS_MULTIPROC_DIR is needed (
 
 import time
 
-from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from prometheus_client import CONTENT_TYPE_LATEST, Histogram, generate_latest
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 # 0.1 is a bucket because the requirement of S1 is "p95 below 100 ms" (ACC-NFR-01). Without a bucket at the requirement,
 # a p95 that falls between two buckets is only a guess.
-BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1.0, 2.0, 5.0)
+BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 1.0, 2.0, 5.0)
 
 REQUEST_DURATION = Histogram(
     "http_request_duration_seconds",
     "Duration of the HTTP requests of S1",
     ["method", "route", "status"],
     buckets=BUCKETS,
-)
-
-REQUESTS_REJECTED = Counter(
-    "http_requests_rejected_total",
-    "Requests answered with 503 because too many requests were inside the service (app/admission.py)",
 )
 
 
@@ -61,8 +56,11 @@ class MetricsMiddleware:
             await self.app(scope, receive, send_and_remember_status)
         finally:
             route = scope.get("route")  # the router puts the matched route into the scope
-            label = scope.get("metrics_route") or (route.path if route is not None else "unmatched")
-            REQUEST_DURATION.labels(scope["method"], label, str(status)).observe(time.perf_counter() - started)
+            REQUEST_DURATION.labels(
+                scope["method"],
+                route.path if route is not None else "unmatched",
+                str(status),
+            ).observe(time.perf_counter() - started)
 
 
 def metrics_response() -> Response:
