@@ -118,6 +118,8 @@ alembic downgrade -1
 ## متریک و داشبورد (جلسه ۱۱)
 `GET /metrics` (روی پورت سرویس، نه از راه nginx) یک Histogram به نام `http_request_duration_seconds` با برچسب‌های `method`، `route` (الگوی مسیر، مثل `/api/v1/accounts/{account_id}`) و `status` می‌دهد؛ نرخ، خطا و زمان پاسخ از همین یکی به دست می‌آیند. Prometheus آن را هر ۵ ثانیه می‌خواند و Grafana داشبورد `docs/dashboards/s1-red-dashboard.json` را نشان می‌دهد. سرویس با یک Worker اجرا می‌شود؛ با چند Worker باید `PROMETHEUS_MULTIPROC_DIR` را روشن کرد. نتیجه‌ی اندازه‌گیری‌ها: [`docs/performance.md`](docs/performance.md).
 
+**محدودیت هم‌زمانی:** بیش از `MAX_IN_FLIGHT` درخواست (پیش‌فرض ۴؛ اندازه‌گیری شده، `docs/performance.md`) هم‌زمان وارد برنامه نمی‌شود. درخواست اضافه تا `MAX_QUEUE_WAIT_SECONDS` (پیش‌فرض ۰٫۵) منتظر می‌ماند و بعد `503` با `Retry-After: 1` می‌گیرد (`http_requests_rejected_total`). `/health`، `/ready` و `/metrics` شمرده نمی‌شوند. دلیلش در `docs/performance.md` است؛ مقداری که از ظرفیت Pool بیشتر باشد در شروع سرویس رد می‌شود.
+
 ## رخدادها
 S1 رخداد `AccountStatusChanged` را وقتی وضعیت یک حساب عوض می‌شود با الگوی Transactional Outbox روی Exchange پایدار `labbank.events` (کلید `account.AccountStatusChanged`) منتشر می‌کند. جزئیات: [`docs/events/account-status-changed.md`](docs/events/account-status-changed.md).
 
