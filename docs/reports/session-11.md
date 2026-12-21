@@ -16,7 +16,7 @@
 
 فرضیه این بود که زمان در CPU یا پایگاه‌داده نمی‌رود، در انتظار می‌رود: ۴۰ Thread منتظر ۱۵ اتصال Pool می‌ماندند که دست درخواست‌های منتظر Thread بود (hold-and-wait). شاهد: `py-spy dump` از سرویس فروپاشیده (۴۱ از ۴۸ Thread در `QueuePool._do_get`، هیچ Thread فعالی)، ۱۵ اتصال `idle in transaction` با آخرین پرس‌وجوی احراز هویت، شمارنده‌ی ۵۰۰ که هر ۳۰ ثانیه دقیقاً ۴۰ تا بالا می‌رفت، و EXPLAIN زیر ۰٫۲ms (پایگاه‌داده کند نبود). عوض کردیم: حداکثر ۴ درخواست هم‌زمان درون برنامه با ۵۰۳ برای اضافه‌ها (`app/admission.py`، پس از آزمایش ۱۲ و ۶ و ۴) و Pool با ۱۵ اتصال دائمی بدون اتصال اضافی (۳۳ نشست تازه در یک دقیقه به‌جای ۳۳۰۳).
 
-لینک Commit فرضیه: https://github.com/iliahabibiyan/SE-lab-python/commit/3940816   لینک Pull Request بهبود: https://github.com/iliahabibiyan/SE-lab-python/pull/90 و https://github.com/iliahabibiyan/SE-lab-python/pull/91
+لینک Commit فرضیه: https://github.com/iliahabibiyan/SE-lab-python/commit/3940816   لینک Pull Request بهبود: https://github.com/iliahabibiyan/SE-lab-python/pull/93
 
 ## ۳. داشبورد
 

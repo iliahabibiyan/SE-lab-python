@@ -116,7 +116,7 @@ Execution Time: 0.094 ms
 
 ### ۵.۱ تلاش اول: محدود کردن تعداد درخواست‌های هم‌زمان
 
-- **تغییر:** `app/admission.py`: حداکثر `MAX_IN_FLIGHT` = ۱۲ (ظرفیت Pool منهای ۳) درخواست درون برنامه. درخواست اضافه پیش از گرفتن Thread و اتصال منتظر می‌ماند و بعد از `MAX_QUEUE_WAIT_SECONDS` = ۰٫۵ ثانیه `503` (`SERVICE_UNAVAILABLE`، Problem Details) با `Retry-After: 1` می‌گیرد. `/health`، `/ready` و `/metrics` شمرده نمی‌شوند. مقداری که از ظرفیت Pool بیشتر باشد در شروع سرویس رد می‌شود. Pull Request: https://github.com/iliahabibiyan/SE-lab-python/pull/90
+- **تغییر:** `app/admission.py`: حداکثر `MAX_IN_FLIGHT` = ۱۲ (ظرفیت Pool منهای ۳) درخواست درون برنامه. درخواست اضافه پیش از گرفتن Thread و اتصال منتظر می‌ماند و بعد از `MAX_QUEUE_WAIT_SECONDS` = ۰٫۵ ثانیه `503` (`SERVICE_UNAVAILABLE`، Problem Details) با `Retry-After: 1` می‌گیرد. `/health`، `/ready` و `/metrics` شمرده نمی‌شوند. مقداری که از ظرفیت Pool بیشتر باشد در شروع سرویس رد می‌شود. Pull Request: https://github.com/iliahabibiyan/SE-lab-python/pull/93
 - **چرا:** قفل از آن می‌آید که تعداد درخواست‌های درون برنامه محدود نیست؛ با محدود کردنش، درخواستی که اتصال دارد همیشه می‌تواند ادامه بدهد و دور بسته نمی‌شود.
 - **نتیجه (هر اجرا از سرویس راه‌اندازی‌شده‌ی تازه؛ سه اجرا و میانه):**
 
