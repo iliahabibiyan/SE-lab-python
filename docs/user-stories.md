@@ -39,9 +39,9 @@
 |---|---|---|---|---|
 | 3.1 | M | `GET /api/v1/users/{user_id}` بدون فیلد حساس | ✅ | |
 | 3.2 | M | جستجو با کد ملی | 🔄 | `GET /api/v1/users?national_code=` (نه `national_id`)؛ با صفحه‌بندی cursor |
-| 3.3 | S | کنترل دسترسی بر اساس نقش | ✅ | کاربر عادی فقط خودش؛ ADMIN/MANAGER/OFFICER همه را می‌بینند (`docs/access-control.md`) |
+| 3.3 | S | کنترل دسترسی بر اساس نقش | ✅ | مشتری فقط خودش؛ OFFICER مشتریان را؛ ADMIN همه را (`docs/access-control.md`) |
 | 3.4 | S | تست یکپارچگی | ✅ | `tests/test_users_integration.py` و… |
-| 3.5 | C | کش پاسخ پروفایل | ❌ | پیاده نشد (نیازی نبود؛ می‌تواند در بخش «کارهای باقی‌مانده» بماند) |
+| 3.5 | C | کش پاسخ پروفایل | ➖ | با تصمیم تیم پیاده نمی‌شود: خواندن کاربر با کلید اصلی حدود ۰٫۰۱۵ms است (`performance.md`) |
 
 ### US4 — ویرایش اطلاعات تماس
 | تسک | اولویت | شرح | وضعیت | یادداشت |
@@ -50,7 +50,7 @@
 | 4.2 | M | اعتبارسنجی ورودی | ✅ | `UserUpdate` |
 | 4.3 | S | کاربر عادی فقط پروفایل خودش؛ ویرایش دیگران فقط ADMIN | ✅ | `app/permissions.py` |
 | 4.4 | S | تست واحد و یکپارچگی | ✅ | `tests/test_update_user.py` |
-| 4.5 | C | جدول Audit Log تغییرات تماس | ❌ | پیاده نشد |
+| 4.5 | C | جدول Audit Log تغییرات تماس | ✅ | `audit_log`، مایگریشن `0013` |
 
 **تغییر:** پاسخ اعتبارسنجی `400` است (در معیار پذیرش گزارش ۲ اشتباهاً `422` نوشته شده بود).
 
@@ -59,12 +59,12 @@
 |---|---|---|---|---|
 | 5.1 | M | `PATCH /api/v1/users/{user_id}/status` | ✅ | |
 | 5.2 | M | فقط `ACTIVE`، `INACTIVE`، `BLOCKED` | ✅ | |
-| 5.3 | M | فقط ADMIN، MANAGER، OFFICER | ✅ | `STATUS_CHANGE_ROLES` |
+| 5.3 | M | فقط کارکنان | ✅ | ADMIN؛ OFFICER فقط برای مشتری |
 | 5.4 | S | ابطال توکن‌ها با `INACTIVE`/`BLOCKED` | ✅ | `token_version` |
 | 5.5 | S | تست‌های جامع (حساب‌های کاربر دست‌نخورده می‌مانند) | ✅ | `tests/test_user_status.py` |
-| 5.6 | C | ثبت `reason` در جدول مدیریتی | 🟡 | `reason` پذیرفته و فقط در **لاگ** نوشته می‌شود، در دیتابیس ذخیره نمی‌شود |
+| 5.6 | C | ثبت `reason` در جدول مدیریتی | ✅ | در `audit_log` و لاگ |
 
-**قاعده‌ی افزوده‌شده:** هیچ‌کس وضعیت خودش را تغییر نمی‌دهد (`409`).
+**قاعده‌ی افزوده‌شده:** کارکنان وضعیت خودشان را تغییر نمی‌دهند (`409`)؛ مشتری فقط می‌تواند خودش را `INACTIVE` کند (US18).
 
 ### US6 — افتتاح حساب
 | تسک | اولویت | شرح | وضعیت | یادداشت |
@@ -91,7 +91,7 @@
 | تسک | اولویت | شرح | وضعیت | یادداشت |
 |---|---|---|---|---|
 | 8.1 | M | `PATCH /api/v1/accounts/{account_id}/status` | ✅ | |
-| 8.2 | M | فقط کارکنان بانک | ✅ | مشتری حتی برای حساب خودش `403` می‌گیرد |
+| 8.2 | M | فقط کارکنان بانک | 🔄 | مالک هم حساب خودش را بین `ACTIVE` و `INACTIVE` جابه‌جا می‌کند؛ `BLOCKED` فقط کار بانک |
 | 8.3 | S | ایزوله بودن (بلاک یک حساب روی بقیه اثر ندارد) | ✅ | |
 | 8.4 | S | تست هم‌زمانی و فعال‌سازی مجدد | ✅ | `tests/postgres/test_concurrency.py` |
 | 8.5 | C | انتشار رخداد تغییر وضعیت | ✅ | `AccountStatusChanged` با Outbox (`docs/events/account-status-changed.md`) |
@@ -105,11 +105,16 @@
 | US9 | سقف انتقال هر حساب: مالک می‌بیند، کارکنان تعیین می‌کنند (پیش‌فرض ۵۰٬۰۰۰٬۰۰۰ ریال، بازه‌ی ۰ تا ۱٬۰۰۰٬۰۰۰٬۰۰۰٬۰۰۰) | ۹ | ✅ | `GET/PUT /accounts/{id}/transfer-limit`، مایگریشن `0009` |
 | US10 | پیش‌بررسی انتقال برای S3: وجود و فعال بودن مبدأ/مقصد، مالکیت مبدأ با توکن، شناسه‌ی مالک مبدأ در پاسخ (`source.owner_id`، قرارداد 1.1.0)، سقف مبدأ، تشخیص شبای بانک دیگر | ۴–۵ | ✅ | `POST /accounts/transfer-check`، `docs/contracts/s1-transfer-check.openapi.yaml` |
 | US11 | تکرار امن درخواست‌ها (`Idempotency-Key`) روی ثبت‌نام و افتتاح حساب | ۹–۱۰ | ✅ | `app/idempotency.py`، مایگریشن `0010` |
-| US12 | اطلاع به S2 هنگام ساخت حساب و تغییر وضعیت، با Timeout و Retry | ۸–۹ | 🟡 | `app/clients/s2_client.py`؛ اگر S2 خاموش باشد اطلاع «ساخت حساب» دیگر تکرار نمی‌شود |
+| US12 | اطلاع به S2 هنگام ساخت حساب و تغییر وضعیت، با Timeout و Retry | ۸–۹ | ✅ | `app/clients/s2_client.py`، `app/s2_sync.py`؛ اگر S2 خاموش باشد بعداً دوباره فرستاده می‌شود (مایگریشن `0015`) |
 | US13 | انتشار `AccountStatusChanged` با Transactional Outbox روی RabbitMQ | ۹ | ✅ | `app/events.py`، مایگریشن `0012` |
 | US14 | درستی در هم‌زمانی: سقف ۵ حساب فعال و یکتایی کد ملی با چند نمونه‌ی سرویس | ۱۰ | ✅ | `docs/concurrency.md` |
 | US15 | ارز حساب (`IRR`) و مبلغ صحیح به ریال | ۹ | ✅ | مایگریشن `0011` |
 | US16 | خودکارسازی کیفیت: CI، Release، Image در GHCR، استقرار در `labbank-platform` | ۷–۸ | ✅ | `.github/workflows/` |
+
+| US17 | سه نقش (مشتری، مسئول بانک، تنها ADMIN) و دادن نقش توسط ADMIN | پس از ۱۱ | ✅ | `app/permissions.py`، `PATCH /users/{id}/role`، مایگریشن `0013` |
+| US18 | مشتری پروفایل خودش را غیرفعال و حسابش را غیرفعال/فعال می‌کند | پس از ۱۱ | ✅ | `POST /users/me/deactivate`، `PATCH /accounts/{id}/status` |
+| US19 | ثبت «چه کسی، کی، چرا» برای تغییرها | پس از ۱۱ | ✅ | `app/audit.py` |
+| US20 | پاک‌سازی کلیدهای Idempotency و قفل ورودی که وجود کد ملی را از راه ورود لو ندهد | پس از ۱۱ | ✅ | `app/cleanup.py`، `app/lockout.py`، مایگریشن `0014` |
 
 ## بخش ۳ — استوری‌های فرانت‌اند (اضافه‌شده بعد از جلسه‌ی ۵)
 
@@ -123,16 +128,15 @@
 | FE-3 | مشاهده و ویرایش پروفایل | `ProfileView`، `Field` | `ProfileView.test.tsx` |
 | FE-4 | افتتاح حساب، لیست «حساب‌های من» و جزئیات حساب (شامل سقف انتقال) | `OpenAccountForm`، `AccountList`، `AccountRows`، `AccountDetails`، `StatusBadge` | `OpenAccountForm.test.tsx`، `AccountRows.test.tsx` |
 | FE-5 | جستجوی حساب با شبا | `ShebaSearch` | `ShebaSearch.test.tsx` |
-| FE-6 | کنسول کارکنان: یافتن مشتری با کد ملی، تغییر وضعیت کاربر (نه وضعیت خودش)، افتتاح حساب برای مشتری ACTIVE (US6)، تغییر وضعیت و سقف هر حساب | `StaffConsole`، `UserPanel`، `AccountAdminRow`، `OpenAccountForm` | `StaffConsole.test.tsx`، `AccountAdminRow.test.tsx`، `OpenAccountForm.test.tsx` |
+| FE-6 | کنسول کارکنان: یافتن کاربر با کد ملی، تغییر وضعیت، افتتاح حساب برای مشتری ACTIVE، وضعیت (با دلیل) و سقف هر حساب؛ برای ADMIN: نقش و اطلاعات تماس | `StaffConsole`، `UserPanel`، `AdminUserTools`، `AccountAdminRow`، `OpenAccountForm` | `StaffConsole.test.tsx`، `AccountAdminRow.test.tsx`، `OpenAccountForm.test.tsx` |
 | FE-7 | نمایش خطاهای Problem Details و وضعیت سرویس | `ProblemNotice`، `ServiceStatus` | `ProblemNotice.test.tsx` |
 | FE-8 | پایان نشست: هشدار یک دقیقه قبل از پایان توکن و پیام روشن بعد از آن؛ قطعی موقت سرور کاربر را بیرون نمی‌اندازد | `SessionWatch`، `App`، `api/auth.ts` | `SessionWatch.test.tsx`، `auth.test.ts` |
+| FE-9 | مشتری: غیرفعال/فعال کردن حساب خودش و غیرفعال کردن پروفایل | `OwnAccountStatus`، `DeactivateProfile` | `OwnAccountStatus.test.tsx`، `DeactivateProfile.test.tsx` |
 
-## بخش ۴ — کارهای باز نسبت به برنامه و سند
+## بخش ۴ — کارهایی که عمداً انجام نمی‌شوند
 
-| مورد | منبع | وضعیت |
+| مورد | منبع | دلیل |
 |---|---|---|
-| وضعیت `CLOSED` و بستن حساب | سقف‌ها و چرخه‌ی عمر حساب در سند پروژه، سناریوی جلسه‌ی ۹ | ❌ |
-| رخدادهای `AccountOpened` و `LimitsChanged` | تعریف رخدادهای S1 در تمرین جلسه‌ی ۹ | ❌ |
-| پرس‌وجوی مغایرت‌های باز از S6 | `docs/resilience.md` (Should) | ❌ |
-| جدول Audit برای تغییر تماس و دلیل تغییر وضعیت | تسک‌های 4.5 و 5.6 | ❌ / 🟡 |
-| کش پروفایل | تسک 3.5 | ❌ |
+| وضعیت `CLOSED` و بستن حساب | سقف‌ها و چرخه‌ی عمر حساب در سند پروژه | `INACTIVE` و `BLOCKED` برگشت‌پذیرند و حسابی حذف نمی‌شود |
+| رخدادهای `AccountOpened` و `LimitsChanged`، پرس‌وجوی مغایرت‌های S6 | تمرین جلسه‌ی ۹ و `resilience.md` | ارتباط‌های فعلی کافی‌اند |
+| کش پروفایل (تسک 3.5) | گزارش ۲ | اندازه‌گیری نیازی نشان نداد |

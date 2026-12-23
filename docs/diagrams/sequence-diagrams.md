@@ -29,7 +29,7 @@ sequenceDiagram
     participant DB as PostgreSQL
     C->>S1: POST /api/v1/auth/login {national_code, password}
     S1->>DB: خواندن کاربر
-    alt قفل است
+    alt قفل است (کاربر یا کد ثبت‌نشده)
         S1-->>C: 429 + Retry-After
     else رمز غلط یا کاربر ناموجود
         S1->>DB: شمارنده‌ی تلاش ناموفق +1 (در ۵ ام قفل ۱۵ دقیقه‌ای)
@@ -51,26 +51,28 @@ sequenceDiagram
     U->>S1: POST /api/v1/accounts {user_id, account_type} + توکن
     S1->>DB: قفل ردیف مالک (SELECT FOR UPDATE)
     S1->>DB: مالک ACTIVE است؟ کمتر از ۵ حساب فعال دارد؟
-    S1->>DB: INSERT accounts (شبای تولیدشده) + COMMIT
+    S1->>DB: INSERT accounts (شبای تولیدشده) + INSERT s2_pending + COMMIT
     S1-->>U: 201 AccountResponse
     Note over S1,S2: بعد از Commit، همان درخواست
     S1->>S2: POST /api/v1/accounts {account_id} (Idempotency-Key=account_id)
-    alt S2 جواب نداد
-        S1->>S1: فقط لاگ s2_unavailable (حساب ساخته شده می‌ماند)
+    alt S2 جواب داد
+        S1->>DB: حذف ردیف s2_pending
+    else S2 جواب نداد
+        S1->>S1: لاگ s2_unavailable؛ Relay بعداً دوباره می‌فرستد
     end
 ```
 
 ## ۴. تغییر وضعیت حساب و رخداد (US8)
 ```mermaid
 sequenceDiagram
-    actor K as کارمند
+    actor K as کارمند یا مالک حساب
     participant S1
     participant DB as PostgreSQL
     participant R as Outbox Relay
     participant MQ as RabbitMQ
     participant S2
     K->>S1: PATCH /api/v1/accounts/{id}/status
-    S1->>DB: قفل مالک و حساب؛ UPDATE status + INSERT outbox (یک تراکنش)
+    S1->>DB: قفل مالک و حساب؛ UPDATE status + INSERT outbox, audit_log, s2_pending (یک تراکنش)
     S1->>S2: PATCH /accounts/{id}/status {active}
     S1-->>K: 200 AccountResponse
     loop هر ۰٫۵ ثانیه
