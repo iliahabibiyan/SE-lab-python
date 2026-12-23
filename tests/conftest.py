@@ -22,6 +22,7 @@ def client():
         conn.execute(text("DELETE FROM idempotency_keys"))
         conn.execute(text("DELETE FROM outbox"))
         conn.execute(text("DELETE FROM audit_log"))
+        conn.execute(text("DELETE FROM login_attempts"))
         conn.execute(text("DELETE FROM accounts"))  # accounts point to users: delete them first
         conn.execute(text("DELETE FROM users"))
 

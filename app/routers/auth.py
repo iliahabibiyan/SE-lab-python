@@ -7,7 +7,13 @@ from app.auth_schemas import LoginRequest, RefreshRequest, TokenResponse
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.errors import ApiError
-from app.lockout import refuse_while_locked, register_failed_attempt
+from app.idempotency import fingerprint_of
+from app.lockout import (
+    refuse_while_locked,
+    register_failed_attempt,
+    register_unknown_attempt,
+    unknown_locked_until,
+)
 from app.models import User
 from app.schemas import UserResponse
 from app.security import hash_password, verify_password
@@ -38,9 +44,9 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.national_code == body.national_code))
     now = utcnow()
 
-    # 1) temporarily locked after too many wrong passwords
-    if user is not None:
-        refuse_while_locked(user.locked_until, now)
+    # 1) temporarily locked after too many wrong passwords (also for a code without a user: no hint who exists)
+    code_hash = fingerprint_of({"national_code": body.national_code})
+    refuse_while_locked(user.locked_until if user else unknown_locked_until(db, code_hash), now)
 
     # 2) check the password
     stored_hash = user.password_hash if user else None
@@ -48,6 +54,8 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
     if user is None or stored_hash is None or not password_ok:
         if user is not None:
             register_failed_attempt(db, user, now)
+        else:
+            register_unknown_attempt(db, code_hash, now)
         raise ApiError(401, "UNAUTHORIZED", INVALID_CREDENTIALS)
 
     # 3) correct password: reset the counter

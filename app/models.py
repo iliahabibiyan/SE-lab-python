@@ -49,6 +49,18 @@ class IdempotencyKey(Base):
     request_hash: Mapped[str] = mapped_column(String(64))  # keyed hash of the body: another body is another request
     status_code: Mapped[int] = mapped_column(Integer)
     response_body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime | None] = mapped_column(default=utcnow)  # UTC; old keys are removed (app/cleanup.py)
+
+
+class LoginAttempt(Base):
+    """Failed logins with a national code that has no user: counted and locked like those of a user (app/lockout.py)."""
+
+    __tablename__ = "login_attempts"
+
+    code_hash: Mapped[str] = mapped_column(String(64), primary_key=True)  # keyed hash, not the code itself
+    failed_attempts: Mapped[int] = mapped_column(Integer)
+    locked_until: Mapped[datetime | None] = mapped_column(default=None)  # UTC
+    updated_at: Mapped[datetime]
 
 
 class AuditEntry(Base):
