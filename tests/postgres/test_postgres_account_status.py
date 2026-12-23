@@ -7,7 +7,7 @@ from app.iban import build_sheba
 from app.models import Account, User
 from main import app
 from tests.fake_s2 import FakeS2Client
-from tests.helpers import auth_header, login, valid_payload
+from tests.helpers import NATIONAL_CODE, OTHER_NATIONAL_CODE, auth_header, login, valid_payload
 
 pytestmark = pytest.mark.postgres
 
@@ -20,10 +20,12 @@ def test_parallel_status_changes_are_serialized_and_s2_is_told_once(pg_client, p
     fake = FakeS2Client()
     app.dependency_overrides[get_s2_client] = lambda: fake
     try:
-        user = pg_client.post("/api/v1/users", json=valid_payload()).json()
+        pg_client.post("/api/v1/users", json=valid_payload())  # the admin
+        customer_data = valid_payload(national_code=OTHER_NATIONAL_CODE, phone_number="09121234567")
+        customer = pg_client.post("/api/v1/users", json=customer_data).json()
         with pg_session_factory() as db:
-            db.get(User, user["id"]).role = "ADMIN"
-            account = Account(user_id=user["id"], sheba_number=SHEBA)
+            db.query(User).filter(User.national_code == NATIONAL_CODE).one().role = "ADMIN"
+            account = Account(user_id=customer["id"], sheba_number=SHEBA)
             db.add(account)
             db.commit()
             account_id = account.id

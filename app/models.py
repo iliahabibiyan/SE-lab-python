@@ -4,7 +4,7 @@ from sqlalchemy import BigInteger, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
-from app.utils import new_id
+from app.utils import new_id, utcnow
 
 DEFAULT_TRANSFER_LIMIT = 50_000_000  # Rial; the highest amount of one transfer, until staff change it
 
@@ -23,7 +23,7 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String(255), default=None)
     failed_login_attempts: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(default=None)  # UTC
-    role: Mapped[str] = mapped_column(String(10), default="USER")  # USER or ADMIN
+    role: Mapped[str] = mapped_column(String(10), default="USER")  # USER, OFFICER or ADMIN (only one)
     token_version: Mapped[int] = mapped_column(Integer, default=0)  # grows when the user is blocked: revokes tokens
 
 
@@ -49,6 +49,21 @@ class IdempotencyKey(Base):
     request_hash: Mapped[str] = mapped_column(String(64))  # keyed hash of the body: another body is another request
     status_code: Mapped[int] = mapped_column(Integer)
     response_body: Mapped[str] = mapped_column(Text)
+
+
+class AuditEntry(Base):
+    """Who changed what and why. Written by the same commit as the change (app/audit.py)."""
+
+    __tablename__ = "audit_log"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)  # UTC
+    actor_id: Mapped[str] = mapped_column(String(36))  # who did it
+    action: Mapped[str] = mapped_column(String(40))
+    target_id: Mapped[str] = mapped_column(String(36))  # the user or the account that changed
+    old_value: Mapped[str] = mapped_column(Text)
+    new_value: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(String(255), default=None)
 
 
 class OutboxEvent(Base):

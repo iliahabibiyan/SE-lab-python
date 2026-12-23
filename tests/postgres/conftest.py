@@ -30,6 +30,7 @@ def pg_session_factory(pg_engine):
     with pg_engine.begin() as conn:
         conn.execute(text("DELETE FROM idempotency_keys"))
         conn.execute(text("DELETE FROM outbox"))
+        conn.execute(text("DELETE FROM audit_log"))
         conn.execute(text("DELETE FROM accounts"))
         conn.execute(text("DELETE FROM users"))
 

@@ -137,7 +137,7 @@ paths:
       operationId: listUsers
       summary: List or search users
       description: |
-        A normal user only sees his own record; staff (ADMIN, MANAGER, OFFICER) see everybody.
+        A normal user only sees his own record; an OFFICER sees the customers and himself; the ADMIN sees everybody.
         Results are ordered by id.
       security:
         - bearerAuth: []
@@ -173,8 +173,8 @@ paths:
       operationId: getUser
       summary: Profile of a user
       description: |
-        A user can read his own profile; staff (ADMIN, MANAGER, OFFICER) can read any profile. A normal user gets 403 for any
-        other id, even when the id does not exist.
+        A user can read his own profile; an OFFICER also the profiles of customers; the ADMIN any profile. A normal user
+        gets 403 for any other id, even when the id does not exist. An OFFICER gets 404 for other staff.
       security:
         - bearerAuth: []
       responses:
@@ -226,6 +226,79 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /users/me/deactivate:
+    post:
+      tags: [users]
+      operationId: deactivateOwnProfile
+      summary: A customer switches his own profile off
+      description: |
+        Sets the own status to INACTIVE and ends all sessions. Only the bank can make the profile ACTIVE again.
+        The accounts are not changed. The password is asked again; a wrong one is 400 and counts for the login lock.
+        Staff can not use this (409).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeactivateRequest'
+            example:
+              password: Str0ng-pass1
+      responses:
+        '200':
+          description: The user, now INACTIVE.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/LoginLocked'
+  /users/{user_id}/role:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    patch:
+      tags: [users]
+      operationId: updateUserRole
+      summary: Give or take away the officer role
+      description: |
+        Only the ADMIN, and not for himself (409). There is exactly one ADMIN, so this role can not be given here.
+        The new role works from the next request on.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRoleUpdate'
+            example:
+              role: OFFICER
+      responses:
+        '200':
+          description: The user with the new role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /users/{user_id}/status:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -234,8 +307,9 @@ paths:
       operationId: updateUserStatus
       summary: Change the status of a user
       description: |
-        Only ADMIN, MANAGER (branch manager) or OFFICER (compliance officer). Nobody can change his own status (409).
-        A BLOCKED or INACTIVE user can not log in and all his tokens stop working. His accounts are not changed.
+        Only staff: the ADMIN, or an OFFICER for a customer (404 for other staff). Staff can not change their own status
+        (409). A BLOCKED or INACTIVE user can not log in and all his tokens stop working. His accounts are not changed.
+        A customer switches his own profile off with `POST /users/me/deactivate`.
       security:
         - bearerAuth: []
       requestBody:
@@ -270,7 +344,7 @@ paths:
       operationId: createAccount
       summary: Open a new account for a user
       description: |
-        A customer opens an account for himself; ADMIN, MANAGER and OFFICER can open one for any user.
+        A customer opens an account for himself; an OFFICER can also open one for a customer, the ADMIN for any user.
         The owner must exist (404) and be ACTIVE (400 with code `USER_NOT_ACTIVE`). A user can have at most 5 ACTIVE accounts (409); BLOCKED and INACTIVE accounts do not count.
         The Sheba number is generated by S1. After the account is saved, S1 tells S2 that the account was created.
       security:
@@ -377,7 +451,7 @@ paths:
       tags: [accounts]
       operationId: getAccount
       summary: Details and status of an account
-      description: The owner of the account or staff (ADMIN, MANAGER, OFFICER). Anybody else gets 404.
+      description: The owner of the account, the ADMIN, or an OFFICER (accounts of customers). Anybody else gets 404.
       security:
         - bearerAuth: []
       responses:
@@ -411,7 +485,9 @@ paths:
       operationId: updateAccountStatus
       summary: Change the status of an account
       description: |
-        Only staff (ADMIN, MANAGER, OFFICER). The change does not touch the other accounts of the owner or the owner.
+        The owner may switch his account between ACTIVE and INACTIVE. He can not block it, and a BLOCKED account can only
+        be changed by the bank (403). Staff (the ADMIN, or an OFFICER for a customer) may set any of the three states.
+        The change does not touch the other accounts of the owner or the owner.
         After the status is saved, S1 tells S2 with a boolean (`active`).
         Making an account ACTIVE again is refused (409) when the owner already has 5 ACTIVE accounts.
       security:
@@ -448,7 +524,7 @@ paths:
       tags: [accounts]
       operationId: getTransferLimit
       summary: Transfer limit of an account
-      description: The owner of the account or staff (ADMIN, MANAGER, OFFICER). Anybody else gets 404.
+      description: The owner of the account, the ADMIN, or an OFFICER (accounts of customers). Anybody else gets 404.
       security:
         - bearerAuth: []
       responses:
@@ -471,7 +547,9 @@ paths:
       tags: [accounts]
       operationId: updateTransferLimit
       summary: Set the transfer limit of an account
-      description: Only staff (ADMIN, MANAGER, OFFICER). The limit is the highest amount of one transfer from this account.
+      description: |
+        Only staff (the ADMIN, or an OFFICER for a customer), never for an own account (403). The limit is the highest
+        amount of one transfer from this account.
       security:
         - bearerAuth: []
       requestBody:
@@ -772,7 +850,7 @@ components:
           pattern: '^[0-9]{10}$'
         role:
           type: string
-          enum: [USER, ADMIN, MANAGER, OFFICER]
+          enum: [USER, ADMIN, OFFICER]
       examples:
         - id: 0192a7e4-0000-7000-8000-000000000001
           national_code: '0013542419'
@@ -840,6 +918,25 @@ components:
           type: string
           maxLength: 255
           description: Optional reason, kept in the audit log.
+    DeactivateRequest:
+      type: object
+      required: [password]
+      additionalProperties: false
+      properties:
+        password:
+          type: string
+        reason:
+          type: string
+          maxLength: 255
+          description: Optional reason, kept in the audit log.
+    UserRoleUpdate:
+      type: object
+      required: [role]
+      additionalProperties: false
+      properties:
+        role:
+          type: string
+          enum: [USER, OFFICER]
     UserList:
       type: object
       required: [items, next_cursor]
@@ -910,6 +1007,10 @@ components:
       properties:
         status:
           $ref: '#/components/schemas/AccountStatus'
+        reason:
+          type: string
+          maxLength: 255
+          description: Optional reason, kept in the audit log.
     TransferLimitUpdate:
       type: object
       required: [amount]

@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from app.routers.auth import MAX_FAILED_ATTEMPTS
+from app.lockout import MAX_FAILED_ATTEMPTS
 from app.utils import utcnow
 from tests.helpers import NATIONAL_CODE, login, register_user, update_user
 

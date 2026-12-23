@@ -133,11 +133,40 @@ def test_user_endpoints_for_an_admin(client):
     )
 
 
-def test_manager_role_is_in_the_contract(client):
+def test_officer_role_is_in_the_contract(client):
     register_user(client)
-    update_user(NATIONAL_CODE, role="MANAGER")
+    update_user(NATIONAL_CODE, role="OFFICER")
     response = client.get(f"{API}/auth/me", headers=auth_header(token_for(client)))
-    assert_matches_contract(response, "getCurrentUser", 200)  # role MANAGER must be an allowed value
+    assert_matches_contract(response, "getCurrentUser", 200)  # role OFFICER must be an allowed value
+
+
+def test_deactivation_and_role_endpoints(client):
+    register_user(client)
+    other = register_other_user(client)
+    customer = auth_header(token_for(client, national_code=OTHER_NATIONAL_CODE))
+    deactivate = f"{API}/users/me/deactivate"
+    assert_matches_contract(client.post(deactivate, json={}, headers=customer), "deactivateOwnProfile", 400)
+    assert_matches_contract(client.post(deactivate, json={"password": "x"}), "deactivateOwnProfile", 401)
+
+    make_admin(NATIONAL_CODE)
+    admin = auth_header(token_for(client))
+    assert_matches_contract(
+        client.post(deactivate, json={"password": "Str0ng-pass1"}, headers=admin), "deactivateOwnProfile", 409
+    )
+    role_url = f"{API}/users/{other['id']}/role"
+    assert_matches_contract(client.patch(role_url, json={"role": "OFFICER"}, headers=customer), "updateUserRole", 403)
+    assert_matches_contract(client.patch(role_url, json={"role": "ADMIN"}, headers=admin), "updateUserRole", 400)
+    assert_matches_contract(client.patch(role_url, json={"role": "OFFICER"}, headers=admin), "updateUserRole", 200)
+    assert_matches_contract(
+        client.patch(f"{API}/users/{new_id()}/role", json={"role": "USER"}, headers=admin), "updateUserRole", 404
+    )
+    assert_matches_contract(
+        client.post(deactivate, json={"password": "Str0ng-pass1"}, headers=customer), "deactivateOwnProfile", 409
+    )
+    client.patch(role_url, json={"role": "USER"}, headers=admin)
+    assert_matches_contract(
+        client.post(deactivate, json={"password": "Str0ng-pass1"}, headers=customer), "deactivateOwnProfile", 200
+    )
 
 
 def test_account_endpoints(client, monkeypatch):

@@ -1,16 +1,13 @@
-import math
-import os
-from datetime import datetime, timedelta
-
 import jwt
 from fastapi import APIRouter, Depends
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth_schemas import LoginRequest, RefreshRequest, TokenResponse
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.errors import ApiError
+from app.lockout import refuse_while_locked, register_failed_attempt
 from app.models import User
 from app.schemas import UserResponse
 from app.security import hash_password, verify_password
@@ -19,11 +16,7 @@ from app.utils import utcnow
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
-MAX_FAILED_ATTEMPTS = int(os.getenv("MAX_FAILED_LOGIN_ATTEMPTS", "5"))
-LOCK_MINUTES = int(os.getenv("LOGIN_LOCK_MINUTES", "15"))
-
 INVALID_CREDENTIALS = "National code or password is wrong"
-LOCKED_MESSAGE = "Too many failed attempts; login is locked for a while, try again later"
 INACTIVE_MESSAGES = {
     "BLOCKED": "Account is blocked",
     "INACTIVE": "Account is inactive",
@@ -39,17 +32,6 @@ def build_tokens(user: User) -> TokenResponse:
     )
 
 
-def register_failed_attempt(db: Session, user: User, now: datetime) -> None:
-    """Count one wrong password; lock the account when the limit is reached."""
-    db.execute(update(User).where(User.id == user.id).values(failed_login_attempts=User.failed_login_attempts + 1))
-    db.commit()
-    db.refresh(user)
-    if user.failed_login_attempts >= MAX_FAILED_ATTEMPTS:
-        user.failed_login_attempts = 0
-        user.locked_until = now + timedelta(minutes=LOCK_MINUTES)
-        db.commit()
-
-
 @router.post("/login", response_model=TokenResponse)
 def login(body: LoginRequest, db: Session = Depends(get_db)):
     """US2: log in with national code + password and get a JWT access token (only ACTIVE users)."""
@@ -57,15 +39,8 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
     now = utcnow()
 
     # 1) temporarily locked after too many wrong passwords
-    if user is not None and user.locked_until is not None and user.locked_until > now:
-        retry_after = max(1, math.ceil((user.locked_until - now).total_seconds()))
-        raise ApiError(
-            429,
-            "LOGIN_TEMPORARILY_LOCKED",
-            LOCKED_MESSAGE,
-            extra={"retry_after_seconds": retry_after},
-            headers={"Retry-After": str(retry_after)},
-        )
+    if user is not None:
+        refuse_while_locked(user.locked_until, now)
 
     # 2) check the password
     stored_hash = user.password_hash if user else None
