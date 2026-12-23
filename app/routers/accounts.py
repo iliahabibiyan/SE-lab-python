@@ -25,6 +25,7 @@ from app.permissions import (
     ensure_can_open_account,
     ensure_can_set_account_status,
 )
+from app.s2_sync import delivered_now, mark_pending
 from app.schemas import (
     AccountCreate,
     AccountListResponse,
@@ -149,6 +150,8 @@ def create_account(
             if idempotency_key:
                 answer = AccountResponse.model_validate(account).model_dump(mode="json")
                 remember_answer(db, scope, idempotency_key, fingerprint, 201, answer)
+            # saved with the account: if the call below fails, or the service stops now, S2 is still told (later)
+            version = mark_pending(db, account.id, request.state.correlation_id, send_create=True)
             db.commit()
         except IntegrityError:
             db.rollback()
@@ -158,7 +161,8 @@ def create_account(
         db.refresh(account)
         try:
             s2.account_created(account.id, request.state.correlation_id)
-        except S2Unavailable as error:  # S2 must not break opening an account (BO-05); retrying later is another task
+            delivered_now(db, account.id, version)
+        except S2Unavailable as error:  # S2 must not break opening an account (BO-05); the relay tries again
             logger.warning(
                 json.dumps(
                     {
@@ -171,6 +175,7 @@ def create_account(
                     }
                 )
             )
+        db.refresh(account)
         return account
     raise ApiError(503, "SERVICE_UNAVAILABLE", "Could not generate a Sheba number; try again")
 
@@ -261,6 +266,7 @@ def set_account_status(
         request.state.correlation_id,
     )
     audit.record(db, current_user.id, "account_status_changed", account.id, old_status, body.status, body.reason)
+    version = mark_pending(db, account.id, request.state.correlation_id)
     db.commit()
     db.refresh(account)
     logger.info(
@@ -280,7 +286,8 @@ def set_account_status(
     )
     try:
         s2.account_status_changed(account.id, account.status == "ACTIVE", request.state.correlation_id)
-    except S2Unavailable as error:  # S2 must not undo a status change that is saved
+        delivered_now(db, account.id, version)
+    except S2Unavailable as error:  # S2 must not undo a status change that is saved; the relay tries again
         logger.warning(
             json.dumps(
                 {
@@ -293,4 +300,5 @@ def set_account_status(
                 }
             )
         )
+    db.refresh(account)
     return account

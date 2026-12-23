@@ -78,6 +78,19 @@ class AuditEntry(Base):
     reason: Mapped[str | None] = mapped_column(String(255), default=None)
 
 
+class S2Pending(Base):
+    """An account whose creation or status S2 may not know yet (app/s2_sync.py)."""
+
+    __tablename__ = "s2_pending"
+
+    account_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    send_create: Mapped[bool]  # S2 has not confirmed that the account exists
+    version: Mapped[int] = mapped_column(Integer)  # grows with every change while the row waits
+    attempts: Mapped[int] = mapped_column(Integer)
+    next_attempt_at: Mapped[datetime]  # UTC
+    correlation_id: Mapped[str | None] = mapped_column(Text, default=None)
+
+
 class OutboxEvent(Base):
     """An event saved together with the change it describes; the relay sends it to RabbitMQ afterwards."""
 
