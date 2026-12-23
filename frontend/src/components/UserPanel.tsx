@@ -7,18 +7,25 @@ import type { UserStatus } from "../api/management";
 import type { ProblemInfo } from "../api/problem";
 import type { ApiResult } from "../api/result";
 import { AccountAdminRow } from "./AccountAdminRow";
+import { AdminUserTools } from "./AdminUserTools";
 import { OpenAccountForm } from "./OpenAccountForm";
 import { ProblemNotice } from "./ProblemNotice";
 import { StatusBadge } from "./StatusBadge";
 
-type Props = { token: string; user: User; isSelf: boolean; onSessionExpired: () => void };
+type Props = {
+  token: string;
+  user: User;
+  isSelf: boolean;
+  viewerRole: User["role"];
+  onSessionExpired: () => void;
+};
 
 type Message = { kind: "done"; text: string } | { kind: "refused"; problem: ProblemInfo } | { kind: "unknown"; reason: string };
 
 const STATUSES: UserStatus[] = ["ACTIVE", "INACTIVE", "BLOCKED"];
 
 // One user in the staff console: his status can be changed, and so can the status and limit of each of his accounts.
-export function UserPanel({ token, user: first, isSelf, onSessionExpired }: Props) {
+export function UserPanel({ token, user: first, isSelf, viewerRole, onSessionExpired }: Props) {
   const [user, setUser] = useState(first);
   const [status, setStatus] = useState<UserStatus>(first.status);
   const [reason, setReason] = useState("");
@@ -99,6 +106,10 @@ export function UserPanel({ token, user: first, isSelf, onSessionExpired }: Prop
         <p className="notice notice-unknown">The result is not known yet ({message.reason}). Search the user again.</p>
       )}
 
+      {viewerRole === "ADMIN" && !isSelf && (
+        <AdminUserTools token={token} user={user} onChanged={setUser} onSessionExpired={onSessionExpired} />
+      )}
+
       <h4>Accounts</h4>
       {accounts === null && <p>Loading...</p>}
       {accounts?.kind === "refused" && <ProblemNotice problem={accounts.problem} />}
@@ -106,7 +117,13 @@ export function UserPanel({ token, user: first, isSelf, onSessionExpired }: Prop
       {accounts?.kind === "ok" && accounts.value.length === 0 && <p>This user has no accounts.</p>}
       {accounts?.kind === "ok" &&
         accounts.value.map((account) => (
-          <AccountAdminRow key={account.id} token={token} account={account} onSessionExpired={onSessionExpired} />
+          <AccountAdminRow
+            key={account.id}
+            token={token}
+            account={account}
+            own={isSelf}
+            onSessionExpired={onSessionExpired}
+          />
         ))}
 
       {user.status === "ACTIVE" ? (

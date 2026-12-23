@@ -8,7 +8,7 @@ import type { ApiResult } from "../api/result";
 import { ProblemNotice } from "./ProblemNotice";
 import { StatusBadge } from "./StatusBadge";
 
-type Props = { token: string; account: Account; onSessionExpired: () => void };
+type Props = { token: string; account: Account; own?: boolean; onSessionExpired: () => void };
 
 type Message =
   | { kind: "done"; text: string }
@@ -18,12 +18,14 @@ type Message =
 
 const STATUSES: AccountStatus[] = ["ACTIVE", "INACTIVE", "BLOCKED"];
 
-// One account in the staff console: its status and its transfer limit can be changed.
-export function AccountAdminRow({ token, account: first, onSessionExpired }: Props) {
+// One account in the staff console: its status and its transfer limit can be changed. Not for an own account: staff
+// are customers there, and the service refuses.
+export function AccountAdminRow({ token, account: first, own = false, onSessionExpired }: Props) {
   const [account, setAccount] = useState(first);
   const [status, setStatus] = useState<AccountStatus>(first.status);
   const [limit, setLimit] = useState<Money | null>(null);
   const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
 
@@ -62,7 +64,7 @@ export function AccountAdminRow({ token, account: first, onSessionExpired }: Pro
   async function changeStatus() {
     setBusy(true);
     setMessage(null);
-    show(await setAccountStatus(token, account.id, status), (updated) => {
+    show(await setAccountStatus(token, account.id, status, reason.trim()), (updated) => {
       setAccount(updated);
       setMessage({ kind: "done", text: `Status is ${updated.status} now.` });
     });
@@ -89,25 +91,52 @@ export function AccountAdminRow({ token, account: first, onSessionExpired }: Pro
         <strong className="mono">{account.sheba_number}</strong> ({account.account_type}){" "}
         <StatusBadge status={account.status} />
       </div>
-      <div className="inline">
-        <select value={status} disabled={busy} onChange={(event) => setStatus(event.target.value as AccountStatus)}>
-          {STATUSES.map((value) => (
-            <option key={value} value={value}>
-              {value}
-            </option>
-          ))}
-        </select>
-        <button type="button" className="secondary small" disabled={busy} onClick={() => void changeStatus()}>
-          Change status
-        </button>
-      </div>
-      <div className="inline">
-        <span>Limit: {limit ? formatMoney(limit.amount, limit.currency) : "..."}</span>
-        <input value={amount} disabled={busy} inputMode="numeric" onChange={(event) => setAmount(event.target.value)} />
-        <button type="button" className="secondary small" disabled={busy} onClick={() => void changeLimit()}>
-          Set limit
-        </button>
-      </div>
+      {own ? (
+        <>
+          <span>Limit: {limit ? formatMoney(limit.amount, limit.currency) : "..."}</span>
+          <p className="notice">Change your own accounts in the Accounts tab.</p>
+        </>
+      ) : (
+        <>
+          <div className="inline">
+            <select
+              aria-label="New status"
+              value={status}
+              disabled={busy}
+              onChange={(event) => setStatus(event.target.value as AccountStatus)}
+            >
+              {STATUSES.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="Reason for the account"
+              placeholder="Reason for the account (optional)"
+              value={reason}
+              disabled={busy}
+              onChange={(event) => setReason(event.target.value)}
+            />
+            <button type="button" className="secondary small" disabled={busy} onClick={() => void changeStatus()}>
+              Change status
+            </button>
+          </div>
+          <div className="inline">
+            <span>Limit: {limit ? formatMoney(limit.amount, limit.currency) : "..."}</span>
+            <input
+              aria-label="Transfer limit"
+              value={amount}
+              disabled={busy}
+              inputMode="numeric"
+              onChange={(event) => setAmount(event.target.value)}
+            />
+            <button type="button" className="secondary small" disabled={busy} onClick={() => void changeLimit()}>
+              Set limit
+            </button>
+          </div>
+        </>
+      )}
       {message?.kind === "done" && <p className="notice notice-created">{message.text}</p>}
       {message?.kind === "invalid" && <p className="notice notice-refused">{message.text}</p>}
       {message?.kind === "refused" && <ProblemNotice problem={message.problem} />}

@@ -6,11 +6,12 @@ import type { ApiResult } from "../api/result";
 import { ProblemNotice } from "./ProblemNotice";
 import { UserPanel } from "./UserPanel";
 
-type Props = { token: string; currentUserId: string; onSessionExpired: () => void };
+type Props = { token: string; currentUserId: string; viewerRole: User["role"]; onSessionExpired: () => void };
 
-// For ADMIN, MANAGER and OFFICER: find a customer by national code, then change his status or the status and the
-// transfer limit of his accounts. The service refuses everybody else (403), so the screen is only a convenience.
-export function StaffConsole({ token, currentUserId, onSessionExpired }: Props) {
+// For the ADMIN and the OFFICER: find a user by national code, then change his status or the status and the transfer
+// limit of his accounts. An officer finds customers only; the admin also finds staff, gives the officer role and edits
+// contact details. The service decides what is allowed, so the screen is only a convenience.
+export function StaffConsole({ token, currentUserId, viewerRole, onSessionExpired }: Props) {
   const [nationalCode, setNationalCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ApiResult<User[]> | null>(null);
@@ -30,7 +31,7 @@ export function StaffConsole({ token, currentUserId, onSessionExpired }: Props) 
   return (
     <>
       <section className="card">
-        <h2>Find a customer</h2>
+        <h2>{viewerRole === "ADMIN" ? "Find a user" : "Find a customer"}</h2>
         <form className="inline" onSubmit={search}>
           <input
             value={nationalCode}
@@ -57,6 +58,7 @@ export function StaffConsole({ token, currentUserId, onSessionExpired }: Props) 
             token={token}
             user={user}
             isSelf={user.id === currentUserId}
+            viewerRole={viewerRole}
             onSessionExpired={onSessionExpired}
           />
         ))}

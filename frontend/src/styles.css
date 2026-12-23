@@ -135,6 +135,12 @@ main {
   }
 }
 
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
 .inline {
   display: flex;
   gap: 0.5rem;

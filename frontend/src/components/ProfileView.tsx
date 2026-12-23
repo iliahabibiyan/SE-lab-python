@@ -3,14 +3,15 @@ import type { FormEvent } from "react";
 import type { User } from "../api/auth";
 import type { ProblemInfo } from "../api/problem";
 import { loadUser, updateUser } from "../api/users";
+import { DeactivateProfile } from "./DeactivateProfile";
 import { Field } from "./Field";
 import { ProblemNotice } from "./ProblemNotice";
 
-type Props = { token: string; userId: string; onSessionExpired: () => void };
+type Props = { token: string; userId: string; onSessionExpired: () => void; onDeactivated: () => void };
 
 type Message = { kind: "saved" } | { kind: "refused"; problem: ProblemInfo } | { kind: "unknown"; reason: string };
 
-export function ProfileView({ token, userId, onSessionExpired }: Props) {
+export function ProfileView({ token, userId, onSessionExpired, onDeactivated }: Props) {
   const [user, setUser] = useState<User | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [phoneNumber, setPhoneNumber] = useState("");
@@ -106,6 +107,10 @@ export function ProfileView({ token, userId, onSessionExpired }: Props) {
           </p>
         )}
       </form>
+
+      {user.role === "USER" && (
+        <DeactivateProfile token={token} onDeactivated={onDeactivated} onSessionExpired={onSessionExpired} />
+      )}
     </>
   );
 }
