@@ -1,7 +1,7 @@
-"""age of the idempotency keys, and failed logins of unknown national codes
+"""failed logins of unknown national codes
 
-The keys were never removed; with their age they can be. Failed logins with a national code that has no user are
-counted too, so that a locked login does not tell that the code is registered.
+Failed logins with a national code that has no user are counted too, so that a locked login does not tell that the
+code is registered. (The age of the idempotency keys, needed to remove old ones, is there since 0010.)
 
 Revision ID: 0014
 Revises: 0013
@@ -16,9 +16,6 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # SQLite can not add a column with a default like CURRENT_TIMESTAMP: add it empty, then fill the old rows
-    op.execute("ALTER TABLE idempotency_keys ADD COLUMN created_at TIMESTAMP")
-    op.execute("UPDATE idempotency_keys SET created_at = CURRENT_TIMESTAMP")
     op.execute(
         """
         CREATE TABLE login_attempts (
@@ -33,4 +30,3 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("DROP TABLE login_attempts")
-    op.execute("ALTER TABLE idempotency_keys DROP COLUMN created_at")
