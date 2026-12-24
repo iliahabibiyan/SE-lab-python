@@ -21,7 +21,7 @@ const load = vi.mocked(loadUser);
 const update = vi.mocked(updateUser);
 
 function renderProfile(onSessionExpired = vi.fn()) {
-  render(<ProfileView token="t" userId="u1" onSessionExpired={onSessionExpired} />);
+  render(<ProfileView token="t" userId="u1" onSessionExpired={onSessionExpired} onDeactivated={vi.fn()} />);
   return onSessionExpired;
 }
 

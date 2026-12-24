@@ -59,7 +59,7 @@ def test_admin_blocks_a_user(client):
     assert stored_user(OTHER_NATIONAL_CODE).status == "BLOCKED"
 
 
-@pytest.mark.parametrize("role", ["ADMIN", "MANAGER", "OFFICER"])
+@pytest.mark.parametrize("role", ["ADMIN", "OFFICER"])
 @pytest.mark.parametrize("new_status", ["INACTIVE", "BLOCKED"])
 def test_every_staff_role_can_change_the_status(client, role, new_status):
     headers, target = staff_and_target(client, role)
@@ -146,6 +146,22 @@ def test_staff_can_not_change_his_own_status(client):
     assert response.status_code == 409
     assert response.json()["code"] == "CONFLICT"
     assert stored_user(NATIONAL_CODE).status == "ACTIVE"
+
+
+@pytest.mark.parametrize("other_staff", ["ADMIN", "OFFICER"])
+def test_an_officer_can_not_touch_other_staff(client, other_staff):
+    headers, target = staff_and_target(client, "OFFICER")
+    update_user(OTHER_NATIONAL_CODE, role=other_staff)
+    response = client.patch(status_url(target["id"]), json={"status": "BLOCKED"}, headers=headers)
+    assert response.status_code == 404  # the same answer as for an unknown id
+    assert stored_user(OTHER_NATIONAL_CODE).status == "ACTIVE"
+
+
+def test_the_admin_can_block_an_officer(client):
+    headers, target = staff_and_target(client, "ADMIN")
+    update_user(OTHER_NATIONAL_CODE, role="OFFICER")
+    response = client.patch(status_url(target["id"]), json={"status": "BLOCKED"}, headers=headers)
+    assert response.status_code == 200
 
 
 # ---------- validation ----------

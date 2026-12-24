@@ -3,18 +3,38 @@ import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.errors import ApiError
 from app.idempotency import find_saved_answer, fingerprint_of, remember_answer
+from app.lockout import refuse_while_locked, register_failed_attempt
 from app.models import User
-from app.permissions import STAFF_ROLES, ensure_can_edit_user, ensure_can_view_user, require_status_manager
-from app.schemas import UserCreate, UserListResponse, UserResponse, UserStatusUpdate, UserUpdate
-from app.security import hash_password
+from app.permissions import (
+    OFFICER,
+    STAFF_ROLES,
+    USER,
+    can_see_user,
+    ensure_can_edit_user,
+    ensure_can_view_user,
+    require_admin,
+    require_status_manager,
+)
+from app.schemas import (
+    DeactivateRequest,
+    UserCreate,
+    UserListResponse,
+    UserResponse,
+    UserRoleUpdate,
+    UserStatusUpdate,
+    UserUpdate,
+)
+from app.security import hash_password, verify_password
+from app.utils import utcnow
 from app.validators import is_valid_national_code, normalize_digits
 
 router = APIRouter(prefix="/api/v1/users", tags=["users"])
@@ -88,6 +108,8 @@ def search_users(
 
     if current_user.role not in STAFF_ROLES:  # a normal user can only "see" his own record
         query = query.where(User.id == current_user.id)
+    elif current_user.role == OFFICER:  # an officer sees the customers (and himself), not the other staff
+        query = query.where(or_(User.role == USER, User.id == current_user.id))
 
     rows = db.scalars(query).all()
     next_cursor = rows[limit - 1].id if len(rows) > limit else None
@@ -104,13 +126,73 @@ def get_user(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """US3: profile of one user (own profile, or any profile for an ADMIN). No sensitive fields are returned."""
+    """US3: profile of one user: own, or a customer for an officer, or anybody for the admin."""
     key = str(user_id)
     ensure_can_view_user(current_user, key)  # before the lookup: no hint whether the id exists
 
     user = db.get(User, key)
-    if user is None:
+    if user is None or not can_see_user(current_user, user):  # the same answer: staff stay unknown to an officer
         raise ApiError(404, "NOT_FOUND", USER_NOT_FOUND)
+    return user
+
+
+def log_change(event: str, request: Request, **fields) -> None:
+    logger.info(
+        json.dumps(
+            {
+                "level": "INFO",
+                "service": "S1-ACC",
+                "event": event,
+                **fields,
+                "correlation_id": request.state.correlation_id,
+            }
+        )
+    )
+
+
+@router.post("/me/deactivate", response_model=UserResponse)
+def deactivate_own_profile(
+    body: DeactivateRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """A customer switches his own profile to INACTIVE. All his tokens stop working; only the bank can undo it.
+
+    The password is asked again. A wrong one is 400 (not 401: the session itself is fine) and counts for the lock.
+    """
+    if current_user.role != USER:  # the staff would lock themselves out; another one changes their status
+        raise ApiError(409, "CONFLICT", "Bank staff can not deactivate their own profile")
+
+    now = utcnow()
+    refuse_while_locked(current_user.locked_until, now)
+    if not verify_password(body.password, current_user.password_hash or ""):
+        register_failed_attempt(db, current_user, now)
+        raise ApiError(
+            400,
+            "VALIDATION_ERROR",
+            "Invalid or incomplete input",
+            extra={"errors": [{"field": "password", "message": "Password is wrong"}]},
+        )
+
+    user = db.get(User, current_user.id, with_for_update=True, populate_existing=True)
+    if user.status != "ACTIVE":  # the bank was faster (for example it blocked the user a moment ago)
+        raise ApiError(403, "FORBIDDEN", "Account is not active")
+    user.status = "INACTIVE"
+    user.token_version += 1
+    user.failed_login_attempts = 0
+    audit.record(db, user.id, "user_status_changed", user.id, "ACTIVE", "INACTIVE", body.reason)
+    db.commit()
+    db.refresh(user)
+    log_change(
+        "user_status_changed",
+        request,
+        user_id=user.id,
+        old_status="ACTIVE",
+        new_status="INACTIVE",
+        changed_by=user.id,
+        reason=body.reason,
+    )
     return user
 
 
@@ -121,7 +203,7 @@ def update_user(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """US4: update the phone number, address and postal code (own profile, or any profile for an ADMIN)."""
+    """US4: update the phone number, address and postal code (own profile, or any profile for the ADMIN)."""
     key = str(user_id)
     ensure_can_edit_user(current_user, key)  # before the lookup: no hint whether the id exists
 
@@ -129,9 +211,20 @@ def update_user(
     if user is None:
         raise ApiError(404, "NOT_FOUND", USER_NOT_FOUND)
 
-    user.phone_number = body.phone_number
-    user.address = body.address
-    user.postal_code = body.postal_code
+    new = body.model_dump()
+    old = {name: getattr(user, name) for name in new}
+    changed = [name for name in new if old[name] != new[name]]
+    if changed:
+        for name in changed:
+            setattr(user, name, new[name])
+        audit.record(
+            db,
+            current_user.id,
+            "contact_updated",
+            key,
+            json.dumps({name: old[name] for name in changed}),
+            json.dumps({name: new[name] for name in changed}),
+        )
     db.commit()
     db.refresh(user)
     return user
@@ -142,16 +235,16 @@ def update_user_status(
     user_id: UUID,
     body: UserStatusUpdate,
     request: Request,
-    current_user: User = Depends(require_status_manager),  # only ADMIN, MANAGER or OFFICER
+    current_user: User = Depends(require_status_manager),  # only ADMIN or OFFICER
     db: Session = Depends(get_db),
 ):
-    """US5: change the status of a user (ACTIVE, INACTIVE or BLOCKED). The accounts of the user are not touched."""
+    """US5: staff change the status of a user (ACTIVE, INACTIVE or BLOCKED). His accounts are not touched."""
     key = str(user_id)
-    if key == current_user.id:  # rule: nobody changes his own status (a manager must not lock himself out)
+    if key == current_user.id:  # rule: staff do not change their own status (they must not lock themselves out)
         raise ApiError(409, "CONFLICT", "You can not change your own status")
 
-    user = db.get(User, key)
-    if user is None:
+    user = db.get(User, key, with_for_update=True)  # the customer may be deactivating himself at the same moment
+    if user is None or not can_see_user(current_user, user):
         raise ApiError(404, "NOT_FOUND", USER_NOT_FOUND)
 
     if user.status == body.status:  # nothing to change: answer 200 and do nothing else
@@ -161,22 +254,46 @@ def update_user_status(
     user.status = body.status
     if body.status in ("INACTIVE", "BLOCKED"):
         user.token_version += 1  # revokes every access and refresh token the user has now
+    audit.record(db, current_user.id, "user_status_changed", key, old_status, body.status, body.reason)
     db.commit()
     db.refresh(user)
+    log_change(
+        "user_status_changed",
+        request,
+        user_id=key,
+        old_status=old_status,
+        new_status=user.status,
+        changed_by=current_user.id,
+        reason=body.reason,
+    )
+    return user
 
-    logger.info(  # who changed what and why (a real audit table is a possible later task)
-        json.dumps(
-            {
-                "level": "INFO",
-                "service": "S1-ACC",
-                "event": "user_status_changed",
-                "user_id": key,
-                "old_status": old_status,
-                "new_status": user.status,
-                "changed_by": current_user.id,
-                "reason": body.reason,
-                "correlation_id": request.state.correlation_id,
-            }
-        )
+
+@router.patch("/{user_id}/role", response_model=UserResponse)
+def update_user_role(
+    user_id: UUID,
+    body: UserRoleUpdate,
+    request: Request,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """The admin makes a customer an officer, or an officer a customer again. It works from the next request on."""
+    key = str(user_id)
+    if key == current_user.id:  # there is one admin: he can not stop being it through the API
+        raise ApiError(409, "CONFLICT", "You can not change your own role")
+
+    user = db.get(User, key, with_for_update=True)
+    if user is None:
+        raise ApiError(404, "NOT_FOUND", USER_NOT_FOUND)
+    if user.role == body.role:
+        return user
+
+    old_role = user.role
+    user.role = body.role
+    audit.record(db, current_user.id, "user_role_changed", key, old_role, body.role)
+    db.commit()
+    db.refresh(user)
+    log_change(
+        "user_role_changed", request, user_id=key, old_role=old_role, new_role=user.role, changed_by=current_user.id
     )
     return user

@@ -37,18 +37,18 @@ def count_active(session_factory, user_id: str) -> int:
         )
 
 
-def reset_accounts(session_factory, user_id: str, active: int, blocked: int = 0) -> list[str]:
-    """Delete the accounts of the user and insert `active` ACTIVE and `blocked` BLOCKED ones.
-    Returns the blocked ids."""
+def reset_accounts(session_factory, user_id: str, active: int, inactive: int = 0) -> list[str]:
+    """Delete the accounts of the user and insert `active` ACTIVE and `inactive` INACTIVE ones.
+    Returns the inactive ids."""
     with session_factory() as db:
         db.execute(text("DELETE FROM accounts WHERE user_id = :id"), {"id": user_id})
-        statuses = ["ACTIVE"] * active + ["BLOCKED"] * blocked
+        statuses = ["ACTIVE"] * active + ["INACTIVE"] * inactive
         accounts = [
             Account(user_id=user_id, sheba_number=build_sheba(f"{n:019d}"), status=s) for n, s in enumerate(statuses)
         ]
         db.add_all(accounts)
         db.commit()
-        return [a.id for a in accounts if a.status == "BLOCKED"]
+        return [a.id for a in accounts if a.status == "INACTIVE"]
 
 
 def test_ten_parallel_requests_open_only_one_more_account(pg_client, pg_session_factory):
@@ -88,18 +88,15 @@ def test_ten_parallel_registrations_with_one_national_code_create_one_user(pg_cl
 
 
 def test_two_parallel_reactivations_do_not_pass_the_cap(pg_client, pg_session_factory):
-    """The same rule through another door: four ACTIVE and two BLOCKED accounts; both BLOCKED ones are reactivated."""
+    """The same rule through another door: four ACTIVE and two INACTIVE accounts; both INACTIVE ones are reactivated."""
     user = pg_client.post("/api/v1/users", json=valid_payload()).json()
-    with pg_session_factory() as db:
-        db.get(User, user["id"]).role = "ADMIN"  # staff may change statuses
-        db.commit()
-    headers = auth_header(login(pg_client).json()["access_token"])
+    headers = auth_header(login(pg_client).json()["access_token"])  # the owner reactivates his own accounts
     for run in range(REPEAT):
-        blocked = reset_accounts(pg_session_factory, user["id"], active=4, blocked=2)
+        inactive = reset_accounts(pg_session_factory, user["id"], active=4, inactive=2)
 
         def reactivate(account_id):
             return pg_client.patch(f"/api/v1/accounts/{account_id}/status", json={"status": "ACTIVE"}, headers=headers)
 
-        codes = Counter(fire([lambda a=a: reactivate(a) for a in blocked]))
+        codes = Counter(fire([lambda a=a: reactivate(a) for a in inactive]))
         assert codes == {200: 1, 409: 1}, f"run {run}: {dict(codes)}"
         assert count_active(pg_session_factory, user["id"]) == 5, f"run {run}"

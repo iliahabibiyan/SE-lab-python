@@ -8,7 +8,7 @@ flowchart LR
     S3[S3 هماهنگی پرداخت :8083] -->|POST transfer-check + توکن مشتری| S1
     S1 -->|POST accounts و PATCH status| S2
     S1 -. رخداد AccountStatusChanged .-> MQ[(RabbitMQ labbank.events)]
-    S1 -.->|پیاده نشده: مغایرت‌های باز| S6[S6 تطبیق]
+    S6[S6 تطبیق] -. ارتباط مستقیم ندارد .- S1
     S4[S4 ریسک] -. ارتباط مستقیم ندارد .- S1
     S5[S5 تسویه] -. ارتباط مستقیم ندارد .- S1
 ```
@@ -26,16 +26,17 @@ flowchart LR
 
 بدنه‌ی درخواست: `{"source_sheba": "IR…", "destination_sheba": "IR…"}`؛ پاسخ: `{source:{account_id, owner_id, active, limit:{amount,currency}}, destination:{found, account_id, active}}`. `owner_id` همیشه شناسه‌ی مالک واقعی حساب مبدأ از دیتابیس S1 است (نسخه‌ی قرارداد ۱٫۱٫۰).
 
+**۵۰۳ زیر بار:** وقتی سرویس پر است (بیش از ۴ درخواست هم‌زمان و بیش از ۰٫۵ ثانیه انتظار) هر endpoint، از جمله `transfer-check`، `503 SERVICE_UNAVAILABLE` با `Retry-After: 1` می‌دهد. درخواست اجرا نشده و S3 باید آن را تکرارپذیر بداند.
+
 **ترتیب بررسی در transfer-check (مهم):** مبدأ ناموجود ← `404`؛ توکن نامعتبر یا متعلق به مالک دیگر ← `401`؛ مقصد ناموجود ← `200` با `destination.found=false` (خطا نیست). `active` یعنی هم حساب و هم مالکش `ACTIVE` باشند.
 
 ## ۲. چیزهایی که S1 از دیگران می‌خواهد (S1 = Consumer)
 
 | مقصد | Endpoint | زمان | رفتار در خرابی | قرارداد |
 |---|---|---|---|---|
-| **S2** | `POST /api/v1/accounts` با بدنه‌ی `{account_id}` و `Idempotency-Key = شناسه‌ی حساب`، پاسخ `204` | بعد از Commit افتتاح حساب | حداکثر ۳ تلاش؛ Timeout هر تلاش ۱ ثانیه، کل ۴ ثانیه (`LEDGER_TIMEOUT_MS`، `LEDGER_TOTAL_MS`)؛ فقط برای Timeout، خطای اتصال، `429/502/503/504`. اگر شکست بخورد لاگ `s2_unavailable` می‌نویسد و باز هم `201` می‌دهد | `docs/contracts/s2-account-created.openapi.yaml` |
-| **S2** | `PATCH /api/v1/accounts/{id}/status` با بدنه‌ی `{"active": true/false}` | بعد از Commit تغییر وضعیت حساب | مثل بالا؛ مقدار مطلق است پس تکرارش بی‌خطر است | `docs/contracts/s2-account-status-changed.openapi.yaml` |
+| **S2** | `POST /api/v1/accounts` با بدنه‌ی `{account_id}` و `Idempotency-Key = شناسه‌ی حساب`، پاسخ `204` | بعد از Commit افتتاح حساب | حداکثر ۳ تلاش؛ Timeout هر تلاش ۱ ثانیه، کل ۴ ثانیه (`LEDGER_TIMEOUT_MS`، `LEDGER_TOTAL_MS`)؛ فقط برای Timeout، خطای اتصال، `429/502/503/504`. اگر شکست بخورد لاگ `s2_unavailable` می‌نویسد، باز هم `201` می‌دهد و بعداً دوباره می‌فرستد (`s2_pending`) | `docs/contracts/s2-account-created.openapi.yaml` |
+| **S2** | `PATCH /api/v1/accounts/{id}/status` با بدنه‌ی `{"active": true/false}` | بعد از Commit تغییر وضعیت حساب | مثل بالا؛ مقدار مطلق است پس تکرارش بی‌خطر است و تا جواب S2 تکرار می‌شود | `docs/contracts/s2-account-status-changed.openapi.yaml` |
 | **RabbitMQ** | Exchange پایدار `labbank.events` (topic)، کلید `account.AccountStatusChanged` | رخداد در همان تراکنش تغییر وضعیت در جدول `outbox` نوشته می‌شود و Relay هر ۰٫۵ ثانیه می‌فرستد | رخداد در `outbox` می‌ماند تا Broker برگردد؛ تحویل «حداقل یک‌بار» است | `docs/events/account-status-changed.md` |
-| **S6** | پرس‌وجوی مغایرت‌های باز یک حساب | — | **پیاده نشده** (در سند Should بود) | — |
 
 `docs/contracts/s2-ledger.openapi.yaml` فقط ترکیب دو قرارداد بالا در یک فایل است تا Stub (Prism) در Docker Compose هر دو را جواب دهد.
 
@@ -54,11 +55,10 @@ flowchart LR
 | S1 | `RABBITMQ_URL` | در Compose خودمان تنظیم است؛ **روی Staging تنظیم نیست** (RabbitMQ در `labbank-platform` وجود ندارد) پس رخدادها در `outbox` می‌مانند |
 | پلتفرم `env/payment.env` | `ACCOUNT_URL`، `NEIGHBOR_BASE_URL` | `http://account:8081/api/v1` و `http://account:8081` ← S3 از همین‌ها S1 را صدا می‌زند |
 | پلتفرم `env/account.env` | `S2_BASE_URL`، `JWT_SECRET`، `SEED_DATA=1` | تنظیمات S1 روی Staging |
-| پلتفرم `versions.env` | `ACCOUNT_IMAGE` | اکنون `0.8.0` است؛ کد `main` نسخه‌ی `0.9.0` است |
+| پلتفرم `versions.env` | `ACCOUNT_IMAGE` | نسخه‌ی مستقر؛ عقب‌تر از `main` (کد `main`: `0.11.0`) |
 
-## ۶. ریسک‌های ارتباطی (برای تصمیم تیم)
-1. **اطلاع «حساب ساخته شد» به S2 فقط یک‌بار تلاش می‌شود** (۳ تلاش پشت‌سرهم) و بعد فراموش می‌شود. اگر S2 همان لحظه خاموش باشد، S2 هرگز این حساب را نمی‌شناسد و `PATCH` وضعیت هم برایش `404` می‌شود.
-2. **(رفع شد)** `GET /accounts/{id}` حالا توکن می‌خواهد و فقط مالک و کارکنان آن را می‌بینند.
-3. **رخداد فقط برای حساب است:** تغییر وضعیت *کاربر* و تغییر سقف هیچ رخداد و اطلاعی به S2/S3 نمی‌دهند.
-4. **Staging:** نسخه‌ی مستقرشده قدیمی‌تر از `main` است و RabbitMQ ندارد.
-5. **تست سرتاسری M7 پلتفرم** حساب مقصد معتبر و توکن ندارد (جزئیات در گزارش مشکلات).
+## ۶. ریسک‌های ارتباطی
+1. **تحویل به S2 «حداقل یک‌بار» است:** اطلاع ساخت و وضعیت حساب گم نمی‌شود، ولی ممکن است دیر برسد (وقتی S2 خاموش بوده، تا چند دقیقه) یا تکرار شود. در آن فاصله S2 حساب را نمی‌شناسد یا وضعیت قبلی را دارد.
+2. **رخداد فقط برای حساب است:** تغییر وضعیت *کاربر* و تغییر سقف رخدادی ندارند. S3 هر دو را در `transfer-check` لحظه‌ای می‌بیند، پس تیم رخداد دیگری لازم ندیده است.
+3. **Staging:** نسخه‌ی مستقرشده قدیمی‌تر از `main` است و RabbitMQ ندارد.
+4. **تست سرتاسری M7 پلتفرم** حساب مقصد معتبر و توکن ندارد (جزئیات در گزارش مشکلات).

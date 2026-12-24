@@ -14,7 +14,7 @@ URL = "/api/v1/users"
 NEW_DATA = {"phone_number": "09129998877", "address": "Tehran, Enghelab St., No. 5", "postal_code": "1946813561"}
 
 
-@pytest.mark.parametrize("role", ["ADMIN", "MANAGER", "OFFICER"])
+@pytest.mark.parametrize("role", ["ADMIN", "OFFICER"])
 def test_staff_sees_another_profile_and_finds_users(client, role):
     register_user(client)
     other = register_other_user(client)
@@ -26,11 +26,10 @@ def test_staff_sees_another_profile_and_finds_users(client, role):
     assert [user["id"] for user in found] == [other["id"]]
 
 
-@pytest.mark.parametrize("role", ["MANAGER", "OFFICER"])
-def test_only_an_admin_edits_the_profile_of_another_user(client, role):
+def test_only_an_admin_edits_the_profile_of_another_user(client):
     register_user(client)
     other = register_other_user(client)
-    update_user(NATIONAL_CODE, role=role)
+    update_user(NATIONAL_CODE, role="OFFICER")
     response = client.put(f"{URL}/{other['id']}", json=NEW_DATA, headers=auth_header(token_for(client)))
     assert response.status_code == 403
 

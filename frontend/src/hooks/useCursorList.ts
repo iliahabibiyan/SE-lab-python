@@ -67,5 +67,10 @@ export function useCursorList<T>(fetchPage: FetchPage<T>, reloadKey: unknown, on
     }
   }, [cursor, loadingMore, fetchPage, onExpired]);
 
-  return { items, error, hasMore: cursor !== null, loadingMore, loadMore };
+  // Put a changed item in its place without loading the pages again.
+  const replaceItem = useCallback((isSame: (item: T) => boolean, next: T) => {
+    setItems((before) => before?.map((item) => (isSame(item) ? next : item)) ?? before);
+  }, []);
+
+  return { items, error, hasMore: cursor !== null, loadingMore, loadMore, replaceItem };
 }

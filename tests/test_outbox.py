@@ -10,7 +10,14 @@ from app.database import SessionLocal
 from app.events import OutboxRelay, PikaPublisher, start_outbox_relay
 from app.iban import build_sheba
 from app.models import Account, OutboxEvent
-from tests.helpers import NATIONAL_CODE, auth_header, register_user, token_for, update_user
+from tests.helpers import (
+    NATIONAL_CODE,
+    auth_header,
+    register_other_user,
+    register_user,
+    token_for,
+    update_user,
+)
 from tests.test_get_account import create_account
 
 SHEBA = build_sheba("0000000000000000061")
@@ -47,10 +54,12 @@ def change(client, account_id: str, status: str, headers: dict, correlation_id: 
 
 
 def account_and_staff(client):
-    me = register_user(client)
-    account_id = create_account(me["id"], sheba=SHEBA)
+    """A customer with one account, and an admin who is somebody else. Returns (customer, account_id, admin headers)."""
+    customer = register_other_user(client)
+    account_id = create_account(customer["id"], sheba=SHEBA)
+    register_user(client)
     update_user(NATIONAL_CODE, role="ADMIN")
-    return me, account_id, auth_header(token_for(client))
+    return customer, account_id, auth_header(token_for(client))
 
 
 # ---------- the event is written together with the change ----------

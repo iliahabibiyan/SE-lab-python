@@ -8,6 +8,7 @@ import logging
 import os
 from datetime import date
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.clients.s2_client import S2Unavailable, get_s2_client
@@ -46,7 +47,17 @@ USERS = [
         "phone_number": "09125550000",
         "address": "Tehran, Admin St., No. 1",
         "postal_code": "1593656789",
-        "role": "ADMIN",  # so that the admin requests can be tried without SQL
+        "role": "ADMIN",  # so that the admin requests can be tried without SQL (there is only one admin)
+    },
+    {
+        "id": "0192a7e4-0000-7000-8000-000000000004",
+        "national_code": "1000000028",
+        "name": "Officer Demo",
+        "birth_date": date(1992, 5, 5),
+        "phone_number": "09125550001",
+        "address": "Tehran, Officer St., No. 2",
+        "postal_code": "1593656789",
+        "role": "OFFICER",
     },
 ]
 
@@ -78,6 +89,8 @@ def seed_demo_data() -> None:
         with SessionLocal() as db:
             for data in USERS:
                 if db.get(User, data["id"]) is None:
+                    if data.get("role") == "ADMIN" and db.scalar(select(User.id).where(User.role == "ADMIN")):
+                        data = {**data, "role": "USER"}  # somebody else is the admin already
                     db.add(User(**data, password_hash=hash_password(DEMO_PASSWORD)))
             db.commit()  # the users first: accounts point to them
             for data in ACCOUNTS:

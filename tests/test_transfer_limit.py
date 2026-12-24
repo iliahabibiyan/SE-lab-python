@@ -7,6 +7,7 @@ from app.models import Account
 from app.utils import new_id
 from tests.helpers import (
     NATIONAL_CODE,
+    OTHER_NATIONAL_CODE,
     auth_header,
     register_other_user,
     register_user,
@@ -69,10 +70,16 @@ def test_reading_needs_login_and_a_valid_id(client):
 
 
 # ---------- changing the limit ----------
-@pytest.mark.parametrize("role", ["ADMIN", "MANAGER", "OFFICER"])
+def account_of_a_customer(client) -> str:
+    """The default user (who will be staff) is registered too; the account belongs to the other user."""
+    register_user(client)
+    customer = register_other_user(client)
+    return create_account(customer["id"], sheba=SHEBA)
+
+
+@pytest.mark.parametrize("role", ["ADMIN", "OFFICER"])
 def test_staff_sets_the_limit(client, role):
-    me = register_user(client)
-    account_id = create_account(me["id"], sheba=SHEBA)
+    account_id = account_of_a_customer(client)
     headers = staff_headers(client, role)
     response = client.put(limit_url(account_id), json={"amount": 200_000_000}, headers=headers)
     assert response.status_code == 200
@@ -83,8 +90,7 @@ def test_staff_sets_the_limit(client, role):
 
 @pytest.mark.parametrize("amount", [0, MAX_LIMIT])
 def test_the_limits_of_the_range_are_accepted(client, amount):
-    me = register_user(client)
-    account_id = create_account(me["id"], sheba=SHEBA)
+    account_id = account_of_a_customer(client)
     response = client.put(limit_url(account_id), json={"amount": amount}, headers=staff_headers(client))
     assert response.status_code == 200
     assert stored_limit(account_id) == amount
@@ -117,6 +123,22 @@ def test_a_customer_can_not_change_the_limit_even_of_his_own_account(client):
     assert response.status_code == 403
     assert response.json()["code"] == "FORBIDDEN"
     assert stored_limit(account_id) == DEFAULT_LIMIT
+
+
+def test_staff_can_not_change_the_limit_of_their_own_account(client):
+    me = register_user(client)
+    account_id = create_account(me["id"], sheba=SHEBA)
+    response = client.put(limit_url(account_id), json={"amount": 1}, headers=staff_headers(client))
+    assert response.status_code == 403
+    assert stored_limit(account_id) == DEFAULT_LIMIT
+
+
+def test_an_officer_gets_404_for_the_account_of_other_staff(client):
+    account_id = account_of_a_customer(client)
+    update_user(OTHER_NATIONAL_CODE, role="OFFICER")
+    headers = staff_headers(client, "OFFICER")
+    assert client.get(limit_url(account_id), headers=headers).status_code == 404
+    assert client.put(limit_url(account_id), json={"amount": 1}, headers=headers).status_code == 404
 
 
 def test_staff_gets_404_for_an_unknown_account_and_changing_needs_login(client):

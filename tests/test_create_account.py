@@ -68,7 +68,7 @@ def test_every_account_gets_a_different_id_and_sheba(client):
     assert len({b["sheba_number"] for b in bodies}) == 3
 
 
-@pytest.mark.parametrize("role", ["ADMIN", "MANAGER", "OFFICER"])
+@pytest.mark.parametrize("role", ["ADMIN", "OFFICER"])
 def test_staff_opens_an_account_for_a_customer(client, role):
     register_user(client)
     other = register_other_user(client)

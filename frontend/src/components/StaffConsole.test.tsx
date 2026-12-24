@@ -1,18 +1,20 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "../api/auth";
-import { findAccounts, findUsers, setUserStatus } from "../api/management";
+import { findAccounts, findUsers, setUserRole, setUserStatus } from "../api/management";
 import { StaffConsole } from "./StaffConsole";
 
 vi.mock("../api/management", () => ({
   findUsers: vi.fn(),
   findAccounts: vi.fn(),
   setUserStatus: vi.fn(),
+  setUserRole: vi.fn(),
   setAccountStatus: vi.fn(),
   setTransferLimit: vi.fn(),
   getTransferLimit: vi.fn(),
 }));
 vi.mock("../api/accounts", () => ({ openAccount: vi.fn() }));
+vi.mock("../api/users", () => ({ updateUser: vi.fn() }));
 
 const customer: User = {
   id: "u2",
@@ -28,8 +30,10 @@ const customer: User = {
 const find = vi.mocked(findUsers);
 const status = vi.mocked(setUserStatus);
 
-function renderConsole(onSessionExpired = vi.fn()) {
-  render(<StaffConsole token="t" currentUserId="staff-1" onSessionExpired={onSessionExpired} />);
+function renderConsole(onSessionExpired = vi.fn(), viewerRole: User["role"] = "OFFICER") {
+  render(
+    <StaffConsole token="t" currentUserId="staff-1" viewerRole={viewerRole} onSessionExpired={onSessionExpired} />,
+  );
   return onSessionExpired;
 }
 
@@ -127,5 +131,29 @@ describe("StaffConsole", () => {
 
     expect(await screen.findByText("You cannot change your own status.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change user status" })).toBeNull();
+  });
+
+  it("lets the admin make a customer an officer", async () => {
+    find.mockResolvedValue({ kind: "ok", value: [customer] });
+    vi.mocked(setUserRole).mockResolvedValue({ kind: "ok", value: { ...customer, role: "OFFICER" } });
+    renderConsole(vi.fn(), "ADMIN");
+    search();
+    await screen.findByText("Customer One");
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Role" }), { target: { value: "OFFICER" } });
+    fireEvent.click(screen.getByRole("button", { name: "Change role" }));
+
+    expect(await screen.findByText("The role is OFFICER now.")).toBeInTheDocument();
+    expect(setUserRole).toHaveBeenCalledWith("t", "u2", "OFFICER");
+  });
+
+  it("shows an officer no role and no contact form of the customer", async () => {
+    find.mockResolvedValue({ kind: "ok", value: [customer] });
+    renderConsole();
+    search();
+    await screen.findByText("Customer One");
+
+    expect(screen.queryByRole("button", { name: "Change role" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save contact details" })).toBeNull();
   });
 });

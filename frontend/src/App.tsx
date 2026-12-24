@@ -17,8 +17,9 @@ const StaffConsole = lazy(() => import("./components/StaffConsole").then((module
 
 type Tab = "accounts" | "profile" | "staff";
 
-const STAFF_ROLES: string[] = ["ADMIN", "MANAGER", "OFFICER"];
+const STAFF_ROLES: string[] = ["ADMIN", "OFFICER"];
 const SESSION_ENDED = "Your session has ended. Please log in again.";
+const DEACTIVATED = "Your profile is inactive now. Ask the bank to activate it again.";
 
 export default function App() {
   const [token, setTokenState] = useState<string | null>(getToken);
@@ -77,6 +78,7 @@ export default function App() {
   }, []);
   const logOut = useCallback(() => endSession(null), [endSession]);
   const sessionExpired = useCallback(() => endSession(SESSION_ENDED), [endSession]);
+  const deactivated = useCallback(() => endSession(DEACTIVATED), [endSession]);
 
   return (
     <div className="app">
@@ -164,10 +166,17 @@ export default function App() {
               <AccountList token={token} userId={userId} refreshKey={refreshKey} onSessionExpired={sessionExpired} />
             )}
             {me && tab === "accounts" && <ShebaSearch token={token} onSessionExpired={sessionExpired} />}
-            {me && tab === "profile" && <ProfileView token={token} userId={me.id} onSessionExpired={sessionExpired} />}
+            {me && tab === "profile" && (
+              <ProfileView token={token} userId={me.id} onSessionExpired={sessionExpired} onDeactivated={deactivated} />
+            )}
             {me && tab === "staff" && (
               <Suspense fallback={<p>Loading...</p>}>
-                <StaffConsole token={token} currentUserId={me.id} onSessionExpired={sessionExpired} />
+                <StaffConsole
+                  token={token}
+                  currentUserId={me.id}
+                  viewerRole={me.role}
+                  onSessionExpired={sessionExpired}
+                />
               </Suspense>
             )}
           </>

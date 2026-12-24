@@ -8,12 +8,14 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.admission import AdmissionControlMiddleware, check_limit_fits_the_pool
+from app.cleanup import start_cleaner
 from app.database import MAX_OVERFLOW, POOL_SIZE, get_db, run_migrations
 from app.errors import ApiError, register_error_handlers
 from app.events import start_outbox_relay
 from app.metrics import MetricsMiddleware, metrics_response
 from app.middleware import correlation_middleware
 from app.routers import accounts, auth, transfer_check, users
+from app.s2_sync import start_s2_relay
 from app.seed import seed_demo_data
 
 
@@ -22,9 +24,14 @@ async def lifespan(app: FastAPI):
     if os.getenv("SEED_DATA") == "1":  # demo data (docker-compose turns it on)
         seed_demo_data()
     relay = start_outbox_relay()  # None when RABBITMQ_URL is not set
+    cleaner = start_cleaner()  # removes old Idempotency-Keys once an hour
+    s2_relay = start_s2_relay()  # sends S2 what it missed; None when S2_BASE_URL is not set
     try:
         yield
     finally:
+        if s2_relay:
+            s2_relay.stop()
+        cleaner.stop()
         if relay:
             relay.stop()
 

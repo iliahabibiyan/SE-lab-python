@@ -63,6 +63,19 @@ export async function updateUser(token: string, userId: string, body: UserUpdate
   }
 }
 
+// A customer switches his own profile off. A wrong password is "refused" (400), not the end of the session.
+export async function deactivateProfile(token: string, password: string): Promise<UserResult> {
+  try {
+    const { data, error, response } = await api.POST("/users/me/deactivate", {
+      body: { password },
+      headers: authHeaders(token),
+    });
+    return toUserResult(data, error, response.status);
+  } catch {
+    return { kind: "unknown", reason: "No answer from the server" };
+  }
+}
+
 function toUserResult(data: User | undefined, error: unknown, status: number): UserResult {
   if (data) {
     return { kind: "ok", user: data };

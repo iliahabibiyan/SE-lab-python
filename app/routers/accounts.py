@@ -4,10 +4,11 @@ import os
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.clients.s2_client import S2Client, S2Unavailable, get_s2_client
 from app.database import get_db
 from app.dependencies import get_current_user, require_roles
@@ -16,7 +17,15 @@ from app.events import add_event
 from app.iban import generate_sheba, is_valid_sheba
 from app.idempotency import find_saved_answer, fingerprint_of, remember_answer
 from app.models import Account, User
-from app.permissions import STAFF_ROLES, ensure_can_open_account
+from app.permissions import (
+    OFFICER,
+    STAFF_ROLES,
+    USER,
+    can_see_user,
+    ensure_can_open_account,
+    ensure_can_set_account_status,
+)
+from app.s2_sync import delivered_now, mark_pending
 from app.schemas import (
     AccountCreate,
     AccountListResponse,
@@ -32,7 +41,7 @@ logger = logging.getLogger("labbank")
 
 MAX_ACCOUNTS_PER_USER = int(os.getenv("MAX_ACCOUNTS_PER_USER", "5"))
 
-require_staff = require_roles(*STAFF_ROLES)  # ADMIN, MANAGER and OFFICER
+require_staff = require_roles(*STAFF_ROLES)  # ADMIN and OFFICER
 
 ACCOUNT_NOT_FOUND = "Account not found"
 USER_NOT_FOUND = "User not found"
@@ -54,10 +63,16 @@ def list_accounts(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """US7: find accounts by Sheba number and/or owner. A customer sees only his own accounts; staff see all."""
+    """US7: find accounts by Sheba number and/or owner.
+
+    A customer sees his own accounts, an officer those of the customers (and his own), the admin all.
+    """
     query = select(Account).order_by(Account.id).limit(limit + 1)  # one extra row tells us if there is a next page
     if current_user.role not in STAFF_ROLES:
         query = query.where(Account.user_id == current_user.id)
+    elif current_user.role == OFFICER:
+        customers = select(User.id).where(User.role == USER)
+        query = query.where(or_(Account.user_id == current_user.id, Account.user_id.in_(customers)))
 
     if sheba_number is not None:
         sheba = normalize_digits(sheba_number).upper()
@@ -86,7 +101,7 @@ def get_account(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Details and status of an account: for its owner and for staff.
+    """Details and status of an account: for its owner and for staff (an officer: accounts of customers).
 
     A customer gets 404 for the account of somebody else, so nobody can find out which account ids exist.
     """
@@ -102,7 +117,7 @@ def create_account(
     db: Session = Depends(get_db),
     s2: S2Client = Depends(get_s2_client),
 ):
-    """US6: open a new account for an ACTIVE user. A customer opens it for himself; staff for anybody.
+    """US6: open a new account for an ACTIVE user. A customer opens it for himself; staff for others.
 
     With an Idempotency-Key a repeated request gets the first answer again (header Idempotent-Replay: true).
     """
@@ -119,7 +134,7 @@ def create_account(
     if idempotency_key and (saved := find_saved_answer(db, scope, idempotency_key, fingerprint)):
         return saved
 
-    if owner is None:
+    if owner is None or not can_see_user(current_user, owner):
         raise ApiError(404, "NOT_FOUND", USER_NOT_FOUND)
     if owner.status != "ACTIVE":
         raise ApiError(400, "USER_NOT_ACTIVE", "The owner of the account must be an ACTIVE user")
@@ -135,6 +150,8 @@ def create_account(
             if idempotency_key:
                 answer = AccountResponse.model_validate(account).model_dump(mode="json")
                 remember_answer(db, scope, idempotency_key, fingerprint, 201, answer)
+            # saved with the account: if the call below fails, or the service stops now, S2 is still told (later)
+            version = mark_pending(db, account.id, request.state.correlation_id, send_create=True)
             db.commit()
         except IntegrityError:
             db.rollback()
@@ -144,7 +161,8 @@ def create_account(
         db.refresh(account)
         try:
             s2.account_created(account.id, request.state.correlation_id)
-        except S2Unavailable as error:  # S2 must not break opening an account (BO-05); retrying later is another task
+            delivered_now(db, account.id, version)
+        except S2Unavailable as error:  # S2 must not break opening an account (BO-05); the relay tries again
             logger.warning(
                 json.dumps(
                     {
@@ -157,14 +175,23 @@ def create_account(
                     }
                 )
             )
+        db.refresh(account)
         return account
     raise ApiError(503, "SERVICE_UNAVAILABLE", "Could not generate a Sheba number; try again")
 
 
+def may_see_account(db: Session, current_user: User, account: Account) -> bool:
+    if account.user_id == current_user.id:
+        return True
+    if current_user.role not in STAFF_ROLES:
+        return False
+    return can_see_user(current_user, db.get(User, account.user_id))
+
+
 def visible_account(db: Session, account_id: UUID, current_user: User) -> Account:
-    """The account if the user may see it. A customer gets 404 for the account of somebody else (no hint)."""
+    """The account if the user may see it, otherwise 404 (the same answer as for an unknown id: no hint)."""
     account = db.get(Account, str(account_id))
-    if account is None or (account.user_id != current_user.id and current_user.role not in STAFF_ROLES):
+    if account is None or not may_see_account(db, current_user, account):
         raise ApiError(404, "NOT_FOUND", ACCOUNT_NOT_FOUND)
     return account
 
@@ -184,12 +211,23 @@ def get_transfer_limit(
 def set_transfer_limit(
     account_id: UUID,
     body: TransferLimitUpdate,
-    current_user: User = Depends(require_staff),  # only ADMIN, MANAGER and OFFICER
+    current_user: User = Depends(require_staff),  # only ADMIN or OFFICER
     db: Session = Depends(get_db),
 ):
-    """Staff set the highest amount of one transfer from this account."""
+    """Staff set the highest amount of one transfer from an account of somebody else."""
     account = visible_account(db, account_id, current_user)
-    account.transfer_limit = body.amount
+    if account.user_id == current_user.id:
+        raise ApiError(403, "FORBIDDEN", "You can not change the limit of your own account")
+    if account.transfer_limit != body.amount:
+        audit.record(
+            db,
+            current_user.id,
+            "transfer_limit_changed",
+            account.id,
+            str(account.transfer_limit),
+            str(body.amount),
+        )
+        account.transfer_limit = body.amount
     db.commit()
     return MoneyResponse(amount=account.transfer_limit)
 
@@ -199,17 +237,20 @@ def set_account_status(
     account_id: UUID,
     body: AccountStatusUpdate,
     request: Request,
-    current_user: User = Depends(require_staff),  # only ADMIN, MANAGER and OFFICER
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     s2: S2Client = Depends(get_s2_client),
 ):
-    """US8: change the status of ONE account. The owner and his other accounts are not touched."""
+    """US8: change the status of ONE account. The owner and his other accounts are not touched.
+
+    Who may make which change: app/permissions.py (ensure_can_set_account_status).
+    """
     # Locks, always in this order: the owner row first, then the account row (create_account locks only the owner).
-    account = db.get(Account, str(account_id))  # a plain read, only to learn who the owner is
-    if account is None:
-        raise ApiError(404, "NOT_FOUND", ACCOUNT_NOT_FOUND)
+    account = visible_account(db, account_id, current_user)  # a plain read: may he see it, and who is the owner
     db.get(User, account.user_id, with_for_update=True)  # the cap is checked under the lock of the owner
     account = db.get(Account, str(account_id), with_for_update=True, populate_existing=True)  # locked and fresh
+    # the rule is checked on the locked row: the bank may have blocked the account a moment ago
+    ensure_can_set_account_status(current_user, account.user_id, account.status, body.status)
     if account.status == body.status:
         return account  # nothing to change, nothing to tell S2
     if body.status == "ACTIVE" and count_active_accounts(db, account.user_id) >= MAX_ACCOUNTS_PER_USER:
@@ -224,6 +265,8 @@ def set_account_status(
         {"account_id": account.id, "user_id": account.user_id, "old_status": old_status, "new_status": body.status},
         request.state.correlation_id,
     )
+    audit.record(db, current_user.id, "account_status_changed", account.id, old_status, body.status, body.reason)
+    version = mark_pending(db, account.id, request.state.correlation_id)
     db.commit()
     db.refresh(account)
     logger.info(
@@ -236,13 +279,15 @@ def set_account_status(
                 "old_status": old_status,
                 "new_status": account.status,
                 "changed_by": current_user.id,
+                "reason": body.reason,
                 "correlation_id": request.state.correlation_id,
             }
         )
     )
     try:
         s2.account_status_changed(account.id, account.status == "ACTIVE", request.state.correlation_id)
-    except S2Unavailable as error:  # S2 must not undo a status change that is saved
+        delivered_now(db, account.id, version)
+    except S2Unavailable as error:  # S2 must not undo a status change that is saved; the relay tries again
         logger.warning(
             json.dumps(
                 {
@@ -255,4 +300,5 @@ def set_account_status(
                 }
             )
         )
+    db.refresh(account)
     return account

@@ -122,12 +122,11 @@ class UserUpdate(BaseModel):
         return v
 
 
-class UserStatusUpdate(BaseModel):
-    """Request body of PATCH /api/v1/users/{user_id}/status (US5)."""
+class WithReason(BaseModel):
+    """A change that may say why it is made; the reason is kept in the audit log."""
 
     model_config = ConfigDict(extra="forbid")
 
-    status: Literal["ACTIVE", "INACTIVE", "BLOCKED"]  # any other value is rejected (400)
     reason: str | None = Field(default=None, max_length=255)
 
     @field_validator("reason", mode="before")
@@ -135,6 +134,26 @@ class UserStatusUpdate(BaseModel):
     def clean_reason(cls, v):
         # extra spaces are removed; a reason with only spaces means "no reason"
         return (normalize_text(v) or None) if isinstance(v, str) else v
+
+
+class UserStatusUpdate(WithReason):
+    """Request body of PATCH /api/v1/users/{user_id}/status (US5)."""
+
+    status: Literal["ACTIVE", "INACTIVE", "BLOCKED"]  # any other value is rejected (400)
+
+
+class DeactivateRequest(WithReason):
+    """Request body of POST /api/v1/users/me/deactivate: a customer switches his own profile off."""
+
+    password: str  # asked again, so a stolen session can not lock the customer out
+
+
+class UserRoleUpdate(BaseModel):
+    """Request body of PATCH /api/v1/users/{user_id}/role. ADMIN can not be given: there is only one."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: Literal["USER", "OFFICER"]
 
 
 class UserResponse(BaseModel):
@@ -180,10 +199,8 @@ class AccountListResponse(BaseModel):
     next_cursor: str | None = None  # pass it as ?cursor=... for the next page; null on the last page
 
 
-class AccountStatusUpdate(BaseModel):
+class AccountStatusUpdate(WithReason):
     """Request body of PATCH /api/v1/accounts/{account_id}/status (US8)."""
-
-    model_config = ConfigDict(extra="forbid")
 
     status: Literal["ACTIVE", "INACTIVE", "BLOCKED"]
 

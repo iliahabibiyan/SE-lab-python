@@ -73,16 +73,18 @@ export async function setTransferLimit(token: string, accountId: string, amount:
   }
 }
 
-// Staff only. The change is an absolute value, so sending it again is harmless.
+// Staff may set any status; the owner may only switch ACTIVE and INACTIVE (the service decides).
+// The change is an absolute value, so sending it again is harmless.
 export async function setAccountStatus(
   token: string,
   accountId: string,
   status: AccountStatus,
+  reason?: string,
 ): Promise<ApiResult<Account>> {
   try {
     const { data, error, response } = await api.PATCH("/accounts/{account_id}/status", {
       params: { path: { account_id: accountId } },
-      body: { status },
+      body: { status, reason: reason || undefined },
       headers: authHeaders(token),
     });
     return toResult(data, error, response.status);
@@ -115,6 +117,20 @@ export async function setUserStatus(
     const { data, error, response } = await api.PATCH("/users/{user_id}/status", {
       params: { path: { user_id: userId } },
       body: { status, reason: reason || undefined },
+      headers: authHeaders(token),
+    });
+    return toResult(data, error, response.status);
+  } catch {
+    return NO_ANSWER;
+  }
+}
+
+// The admin only.
+export async function setUserRole(token: string, userId: string, role: "USER" | "OFFICER"): Promise<ApiResult<User>> {
+  try {
+    const { data, error, response } = await api.PATCH("/users/{user_id}/role", {
+      params: { path: { user_id: userId } },
+      body: { role },
       headers: authHeaders(token),
     });
     return toResult(data, error, response.status);
