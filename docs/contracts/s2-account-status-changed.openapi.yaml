@@ -1,14 +1,17 @@
 openapi: 3.1.0
 info:
   title: S2 (Balance & Ledger) - Account status changed notification
-  version: 1.0.0
+  version: 1.1.0
   description: |
     **Provider:** S2 (LDG2-S, port 8082). **Consumer / caller:** S1 (Customer & Account).
+
+    S1 sends its service token with every call: `Authorization: Bearer <S1_TO_S2_SERVICE_TOKEN>`.
 
     When the status of an account changes in S1, S1 tells S2 with a PATCH and a boolean:
     `active: true` (account is ACTIVE) or `active: false` (account is INACTIVE or BLOCKED).
     S1 calls this endpoint **after** the new status was saved in its own database.
 
+    S1 sends the changes of one account one after the other, never an older status after a newer one.
     Setting the same value again is harmless (PATCH with an absolute value is idempotent).
 
     The path is a proposal of the S1 team; it must be confirmed with the S2 team (session 4).
@@ -17,6 +20,8 @@ servers:
     description: S2 on a developer machine
 tags:
   - name: accounts
+security:
+  - serviceToken: []
 paths:
   /api/v1/accounts/{account_id}/status:
     patch:
@@ -53,11 +58,18 @@ paths:
           headers:
             X-Correlation-ID:
               $ref: '#/components/headers/CorrelationId'
+        '401':
+          description: The service token is missing or wrong.
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/AccountNotFound'
 components:
+  securitySchemes:
+    serviceToken:
+      type: http
+      scheme: bearer
+      description: The service token of S1 (S1_TO_S2_SERVICE_TOKEN, the value itself, not a hash).
   parameters:
     CorrelationId:
       name: X-Correlation-ID

@@ -130,3 +130,26 @@ def test_a_closed_port_is_tried_three_times(start_s2, caplog):
         client.account_created(ACCOUNT_ID)
     assert error.value.http_status == 503
     assert len([r for r in caplog.records if '"connection_error"' in r.getMessage()]) == 3
+
+
+def test_the_service_token_is_sent_with_both_calls(start_s2, monkeypatch, caplog):
+    monkeypatch.setenv("S1_TO_S2_SERVICE_TOKEN", "test-token-for-s2")
+    caplog.set_level(logging.INFO, logger="labbank")
+    server = start_s2([])
+    client = client_for(server)
+
+    client.account_created(ACCOUNT_ID)
+    client.account_status_changed(ACCOUNT_ID, False)
+
+    sent = [headers.get("authorization") for _, _, headers in server.requests]
+    assert sent == ["Bearer test-token-for-s2"] * 2
+    assert "test-token-for-s2" not in caplog.text  # a secret never goes to the log
+
+
+def test_without_a_token_no_authorization_header_is_sent(start_s2, monkeypatch):
+    monkeypatch.delenv("S1_TO_S2_SERVICE_TOKEN", raising=False)
+    server = start_s2([])
+
+    client_for(server).account_created(ACCOUNT_ID)
+
+    assert "authorization" not in server.requests[0][2]

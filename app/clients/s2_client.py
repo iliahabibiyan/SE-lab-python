@@ -44,10 +44,14 @@ class HttpS2Client:
     Policy (docs/resilience.md): one try takes at most LEDGER_TIMEOUT_MS, all tries together at most LEDGER_TOTAL_MS,
     at most 3 tries, only a temporary problem is tried again, with a random wait that doubles
     (up to 200 ms, then 400 ms).
+
+    Every call carries the service token of S1 (S1_TO_S2_SERVICE_TOKEN) as `Authorization: Bearer`. S2 answers 401
+    without it, when its service authentication is on. The token is never logged.
     """
 
     def __init__(self, base_url: str | None, timeout: float | None = None, total: float | None = None):
         self.base_url = (base_url or "").rstrip("/")
+        self.token = os.getenv("S1_TO_S2_SERVICE_TOKEN", "").strip()  # empty: a stub without authentication
         self.timeout = timeout if timeout is not None else int(os.getenv("LEDGER_TIMEOUT_MS", "1000")) / 1000
         self.total = total if total is not None else int(os.getenv("LEDGER_TOTAL_MS", "4000")) / 1000
 
@@ -64,6 +68,8 @@ class HttpS2Client:
         if not self.base_url:
             raise S2Unavailable("S2_BASE_URL is not set")
         headers = dict(headers)
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
         if correlation_id:
             headers["X-Correlation-ID"] = correlation_id
         target = f"S2 {method} {path}"
