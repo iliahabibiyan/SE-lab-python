@@ -14,6 +14,8 @@ After a timeout S1 does not know whether S2 got the call. S1 never undoes a chan
 
 ## Nothing S2 has to know is lost (`s2_pending`)
 - The change (a new account, or a new status) and a row in `s2_pending` are saved **by one commit**. The request then calls S2 at once, as before, and removes the row when the call succeeded.
+- **Order:** S2 has no version number in its contract. Only one sender per account works at a time (it claims the row, `claimed_until`, also between two instances), it reads the state after the claim, and it sends again if the account changed meanwhile. So an older status is never sent after a newer one. What S1 can not prevent: a request that timed out and that S2 applies much later; only a version in the contract would close that.
+- **Authentication:** both calls carry `Authorization: Bearer <S1_TO_S2_SERVICE_TOKEN>`. A `401` is not retried inside the request; the row stays and the relay tries later.
 - A row that stays (S2 was down, or the service stopped in between) is sent by a relay every `S2_RETRY_INTERVAL_SECONDS` (default 5 s), first after 30 s, then with a pause that doubles up to 5 minutes, without a limit.
 - The relay sends the current state: the creation when S2 has not confirmed it, and the status when the account is not ACTIVE or the status changed. A row is removed only if the account did not change while it was being sent (`version`).
 - The relay starts only when `S2_BASE_URL` is set. Tests: `tests/test_s2_sync.py`.

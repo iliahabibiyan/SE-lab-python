@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.clients.s2_client import get_s2_client
 from app.database import SessionLocal
 from app.models import Account, S2Pending
-from app.s2_sync import S2Relay, mark_pending, start_s2_relay
+from app.s2_sync import S2Relay, deliver, mark_pending, start_s2_relay
 from app.utils import utcnow
 from main import app
 from tests.fake_s2 import FakeS2Client
@@ -129,14 +129,62 @@ class ChangesWhileSending(FakeS2Client):
             db.commit()
 
 
-def test_a_change_during_the_sending_is_not_lost(client, fake_s2):
+def test_a_change_during_the_sending_is_sent_too(client, fake_s2):
     fake_s2.down = True
     account_id, _ = open_account(client)
+    blocking = ChangesWhileSending()
 
-    assert S2Relay(SessionLocal, ChangesWhileSending()).run_once(now=later()) == 0  # the row changed: it stays
-    after = FakeS2Client()
-    assert S2Relay(SessionLocal, after).run_once(now=later()) == 1
-    assert [(call[0], call[1]) for call in after.status_calls] == [(account_id, False)]
+    assert S2Relay(SessionLocal, blocking).run_once(now=later()) == 1
+    assert len(blocking.calls) == 1
+    assert [(call[0], call[1]) for call in blocking.status_calls] == [(account_id, False)]
+    assert pending() == []
+
+
+class SecondChangeWhileSending(FakeS2Client):
+    """While the block is being sent, the account is activated again and a second sender tries to tell S2."""
+
+    second: FakeS2Client | None = None
+
+    def account_status_changed(self, account_id: str, active: bool, correlation_id: str | None = None) -> None:
+        super().account_status_changed(account_id, active, correlation_id)
+        if self.second is None:
+            self.second = FakeS2Client()
+            change_status(account_id, "ACTIVE")
+            with SessionLocal() as db:
+                assert deliver(db, self.second, account_id) is False
+
+
+def change_status(account_id: str, status: str) -> None:
+    with SessionLocal() as db:
+        db.get(Account, account_id).status = status
+        mark_pending(db, account_id, None)
+        db.commit()
+
+
+def test_two_senders_never_overtake_each_other(client, fake_s2):
+    account_id, _ = open_account(client)
+    change_status(account_id, "BLOCKED")
+    first = SecondChangeWhileSending()
+
+    with SessionLocal() as db:
+        assert deliver(db, first, account_id) is True
+
+    assert first.second.status_calls == []  # it did not send while the first sender was busy
+    assert [call[1] for call in first.status_calls] == [False, True]  # the old state first, then the new one
+    assert pending() == []
+
+
+def test_a_row_that_somebody_is_sending_is_left_alone(client, fake_s2):
+    fake_s2.down = True
+    account_id, _ = open_account(client)
+    fake_s2.down = False
+    relay = S2Relay(SessionLocal, fake_s2)
+
+    for claimed_until, done in [(utcnow() + timedelta(seconds=30), 0), (utcnow() - timedelta(seconds=1), 1)]:
+        with SessionLocal() as db:
+            db.get(S2Pending, account_id).claimed_until = claimed_until
+            db.commit()
+        assert relay.run_once(now=later()) == done  # a claim that ran out (the sender stopped) does not block
 
 
 def test_the_relay_does_not_start_without_s2(monkeypatch):

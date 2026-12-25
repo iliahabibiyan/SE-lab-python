@@ -1,12 +1,14 @@
-"""Nothing that S2 has to know is lost (docs/resilience.md).
+"""Nothing that S2 has to know is lost, and S2 never gets an old status after a newer one (docs/resilience.md).
 
-A request saves its change together with a row in `s2_pending` (one commit), then calls S2 at once, as before. When
-the call succeeds the row is removed. When it fails, or the service stops in between, the row stays and S2Relay sends
-it later, again and again with a growing pause, until S2 answers.
+A request saves its change together with a row in `s2_pending` (one commit) and then calls `deliver`. The row is
+removed when S2 has answered. When the call fails, or the service stops in between, the row stays and S2Relay calls
+`deliver` again later, with a growing pause, until S2 answers.
 
-The relay sends the CURRENT state of the account, and both calls of S2 may be repeated (the create call has an
-Idempotency-Key, the status is an absolute value). `version` grows with every change while a row is waiting, and a row
-is removed only if nothing changed while it was being sent.
+The contract of S2 has no version number, so the order is kept here:
+- only one sender per account at a time: it claims the row (`claimed_until`), also between two instances of S1;
+- it reads the state of the account AFTER it has the claim, so what it sends is never older than what was sent before;
+- `version` grows with every change while the row exists; if it changed during the sending, the sender sends again.
+Both calls may be repeated (the create call has an Idempotency-Key, the status is an absolute value).
 """
 
 import json
@@ -15,7 +17,7 @@ import os
 import threading
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.clients.s2_client import S2Client, S2Unavailable, get_s2_client
@@ -26,6 +28,8 @@ from app.utils import utcnow
 logger = logging.getLogger("labbank")
 
 FIRST_RETRY_AFTER = timedelta(seconds=30)  # longer than all the tries of one request (LEDGER_TOTAL_MS)
+CLAIM_TIME = timedelta(seconds=30)  # longer than the two calls of one sending; frees the row if the service stops
+MAX_ROUNDS = 5  # an account that keeps changing is left to the relay after this many sendings
 FIRST_PAUSE_SECONDS = 5
 MAX_PAUSE_SECONDS = 300
 BATCH = 50
@@ -51,12 +55,74 @@ def mark_pending(db: Session, account_id: str, correlation_id: str | None, send_
     return row.version
 
 
-def delivered_now(db: Session, account_id: str, version: int) -> None:
-    """The request itself reached S2. Only a row that this request made is removed: an older row means that an earlier
-    call failed and may be repeated right now, so the relay sends the current state once more."""
-    if version == 1:
-        db.execute(delete(S2Pending).where(S2Pending.account_id == account_id, S2Pending.version == 1))
-        db.commit()
+def not_claimed(now: datetime):
+    return or_(S2Pending.claimed_until.is_(None), S2Pending.claimed_until < now)
+
+
+def deliver(db: Session, client: S2Client, account_id: str) -> bool:
+    """Send S2 the current state of the account, unless somebody else is sending it right now (he will see the change).
+
+    Every step is committed, so no database connection is held while S2 is called. Returns True when the row is done.
+    Raises S2Unavailable when S2 did not take it; the row stays and is free again.
+    """
+    now = utcnow()
+    claimed = db.execute(
+        update(S2Pending)
+        .where(S2Pending.account_id == account_id, not_claimed(now))
+        .values(claimed_until=now + CLAIM_TIME)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    db.commit()
+    if not claimed:
+        return False
+    try:
+        for _ in range(MAX_ROUNDS):
+            row = db.execute(
+                select(S2Pending.version, S2Pending.send_create, S2Pending.correlation_id).where(
+                    S2Pending.account_id == account_id
+                )
+            ).one()
+            status = db.scalar(select(Account.status).where(Account.id == account_id))
+            db.commit()  # end the reading: nothing is open while S2 is called
+            if status is not None:
+                _send(client, account_id, status, row.version, row.send_create, row.correlation_id)
+            removed = db.execute(
+                delete(S2Pending)
+                .where(S2Pending.account_id == account_id, S2Pending.version == row.version)
+                .execution_options(synchronize_session=False)
+            ).rowcount
+            db.commit()
+            if removed:
+                return True
+            # it changed while it was being sent: send the new state now (S2 knows the account already)
+            _set(db, account_id, send_create=False, claimed_until=utcnow() + CLAIM_TIME)
+    except Exception:
+        db.rollback()
+        _set(db, account_id, claimed_until=None)
+        raise
+    _set(db, account_id, claimed_until=None)
+    return False
+
+
+def _set(db: Session, account_id: str, **values) -> None:
+    db.execute(
+        update(S2Pending)
+        .where(S2Pending.account_id == account_id)
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
+
+
+def _send(
+    client: S2Client, account_id: str, status: str, version: int, send_create: bool, correlation_id: str | None
+) -> None:
+    if send_create:
+        client.account_created(account_id, correlation_id)
+    # A new account is active in S2, so the creation says everything. The status is sent when S2 knew the account,
+    # when it is not ACTIVE, or when it changed while waiting (an earlier try may have reached S2).
+    if not send_create or status != "ACTIVE" or version > 1:
+        client.account_status_changed(account_id, status == "ACTIVE", correlation_id)
 
 
 class S2Relay:
@@ -74,35 +140,21 @@ class S2Relay:
         now = now or utcnow()
         with self.session_factory() as db:
             due = db.execute(
-                select(S2Pending.account_id, S2Pending.version, S2Pending.send_create, S2Pending.correlation_id)
-                .where(S2Pending.next_attempt_at <= now)
+                select(S2Pending.account_id, S2Pending.correlation_id)
+                .where(S2Pending.next_attempt_at <= now, not_claimed(utcnow()))
                 .order_by(S2Pending.next_attempt_at)
                 .limit(BATCH)
             ).all()
         done = 0
-        for account_id, version, send_create, correlation_id in due:
+        for account_id, correlation_id in due:
             with self.session_factory() as db:
-                status = db.scalar(select(Account.status).where(Account.id == account_id))
-            try:
-                if status is not None:
-                    self._send(account_id, status, send_create, correlation_id)
-            except S2Unavailable as error:
-                self._postpone(account_id, now)
-                self._log("s2_retry_failed", account_id, correlation_id, str(error))
-                break
-            with self.session_factory() as db:
-                done += db.execute(
-                    delete(S2Pending).where(S2Pending.account_id == account_id, S2Pending.version == version)
-                ).rowcount
-                db.commit()
+                try:
+                    done += deliver(db, self.client, account_id)
+                except S2Unavailable as error:
+                    self._postpone(account_id, now)
+                    self._log("s2_retry_failed", account_id, correlation_id, str(error))
+                    break
         return done
-
-    def _send(self, account_id: str, status: str, send_create: bool, correlation_id: str | None) -> None:
-        if send_create:
-            self.client.account_created(account_id, correlation_id)
-        # a new account is active in S2; only another status has to be said after the creation
-        if not send_create or status != "ACTIVE":
-            self.client.account_status_changed(account_id, status == "ACTIVE", correlation_id)
 
     def _postpone(self, account_id: str, now: datetime) -> None:
         with self.session_factory() as db:

@@ -99,6 +99,7 @@ pytest -m "not postgres"                 # بقیه (روی SQLite موقت)
 | `CORS_ORIGINS` | سرور توسعه‌ی Vite | مبدأهای مجاز مرورگر |
 | `SEED_DATA` | 1 در Compose | ساخت داده‌ی دمو |
 | `S2_BASE_URL` | `http://s2:8082` (Stub) | آدرس S2؛ خالی یعنی S2 خبر نمی‌شود |
+| `S1_TO_S2_SERVICE_TOKEN` | مقدار آزمایشی برای Stub | توکن سرویس S1 برای S2؛ روی Staging لازم است و مقدارش در Git نمی‌آید |
 | `LEDGER_TIMEOUT_MS` / `LEDGER_TOTAL_MS` | 1000 / 4000 | زمان یک تلاش و کل تلاش‌ها برای S2 |
 | `RABBITMQ_URL` | در Compose تنظیم است | آدرس RabbitMQ؛ خالی یعنی رخدادها در `outbox` می‌مانند |
 | `RABBITMQ_TIMEOUT_MS` / `OUTBOX_INTERVAL_SECONDS` | 2000 / 0.5 | Timeout Broker و فاصله‌ی دور Relay |

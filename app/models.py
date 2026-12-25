@@ -89,6 +89,7 @@ class S2Pending(Base):
     attempts: Mapped[int] = mapped_column(Integer)
     next_attempt_at: Mapped[datetime]  # UTC
     correlation_id: Mapped[str | None] = mapped_column(Text, default=None)
+    claimed_until: Mapped[datetime | None] = mapped_column(default=None)  # somebody is sending it until then
 
 
 class OutboxEvent(Base):
