@@ -19,4 +19,6 @@ COPY app ./app
 COPY alembic ./alembic
 USER 10001:10001
 EXPOSE 8081
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8081"]
+# --no-access-log: the access log of uvicorn writes the query string, where a staff search carries the national code.
+# The service writes its own log line for every request (app/middleware.py), with the path only.
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8081", "--no-access-log"]
