@@ -1,17 +1,6 @@
-const TOKEN_KEY = "s1.accessToken";
-
-// The access token lives only in this browser tab (sessionStorage), never in a cookie or in the code.
-export function getToken(): string | null {
-  return sessionStorage.getItem(TOKEN_KEY);
-}
-
-export function setToken(token: string): void {
-  sessionStorage.setItem(TOKEN_KEY, token);
-}
-
-export function clearToken(): void {
-  sessionStorage.removeItem(TOKEN_KEY);
-}
+// The access token is kept only in the memory of the page (React state): not in localStorage, sessionStorage or a
+// cookie, so another script can not read it later and it is gone when the page is closed or reloaded.
+// The price: after a reload the user logs in again (docs/security.md).
 
 // The moment (in ms since 1970) when the access token ends, read from its "exp" claim, or null when it cannot be read.
 // This is only for showing a warning in time. The server still checks the token on every request and decides.
