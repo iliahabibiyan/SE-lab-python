@@ -111,15 +111,15 @@ def test_customer_can_not_open_an_account_for_somebody_else(client):
     register_user(client)
     other = register_other_user(client)
     response = client.post(URL, json={"user_id": other["id"]}, headers=auth_header(token_for(client)))
-    assert response.status_code == 403
-    assert response.json()["code"] == "FORBIDDEN"
+    assert response.status_code == 404
+    assert response.json()["code"] == "NOT_FOUND"
     assert stored_accounts(other["id"]) == []
 
 
-def test_customer_gets_403_even_if_the_owner_does_not_exist(client):
+def test_customer_gets_404_if_the_owner_does_not_exist(client):
     register_user(client)
     response = client.post(URL, json={"user_id": new_id()}, headers=auth_header(token_for(client)))
-    assert response.status_code == 403  # no hint whether the id exists
+    assert response.status_code == 404  # no hint whether the id exists
 
 
 def test_opening_an_account_requires_login(client):

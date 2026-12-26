@@ -54,7 +54,8 @@ def test_the_admin_makes_an_officer_and_takes_the_role_back(client):
     assert client.get(f"/api/v1/users/{admin['id']}", headers=officer).status_code == 404
 
     client.patch(role_url(customer["id"]), json={"role": "USER"}, headers=headers)
-    assert client.get(f"/api/v1/users/{admin['id']}", headers=officer).status_code == 403
+    status_url = f"/api/v1/users/{admin['id']}/status"  # a staff action: not allowed any more
+    assert client.patch(status_url, json={"status": "BLOCKED"}, headers=officer).status_code == 403
     assert [row[0] for row in audit_rows()] == ["user_role_changed", "user_role_changed"]
 
 

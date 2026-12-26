@@ -123,7 +123,8 @@ def test_the_total_time_of_all_tries_is_limited(start_s2):
 def test_a_closed_port_is_tried_three_times(start_s2, caplog):
     caplog.set_level(logging.INFO, logger="labbank")
     server = start_s2([])
-    client = client_for(server)
+    # Linux refuses a closed port at once, Windows only after about 2 seconds: give each try enough time to be refused
+    client = client_for(server, timeout=5.0, total=20.0)
     server.shutdown()
     server.server_close()  # nobody listens on the port now
     with pytest.raises(S2Unavailable) as error:

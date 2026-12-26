@@ -38,5 +38,5 @@ def test_a_normal_user_still_sees_only_himself(client):
     me = register_user(client)
     other = register_other_user(client)
     headers = auth_header(token_for(client))
-    assert client.get(f"{URL}/{other['id']}", headers=headers).status_code == 403
+    assert client.get(f"{URL}/{other['id']}", headers=headers).status_code == 404
     assert [user["id"] for user in client.get(URL, headers=headers).json()["items"]] == [me["id"]]

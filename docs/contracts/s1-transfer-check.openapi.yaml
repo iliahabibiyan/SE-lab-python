@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: S1 (Customer & Account) - Transfer account check
-  version: 1.1.0
+  version: 1.2.0
   description: |
     **Provider:** S1 (ACC1-S, port 8081). **Consumer:** S3 (Payment Orchestration).
 
@@ -9,8 +9,8 @@ info:
     customer's access token. S1 answers whether the accounts exist and may be used.
 
     Order of the checks (important):
-    1. Source account does not exist -> `404 NOT_FOUND`, nothing else is checked.
-    2. Token is not valid for the source account -> `401 UNAUTHORIZED`.
+    1. Token is missing or not valid -> `401 UNAUTHORIZED`, nothing else is checked.
+    2. Source account does not exist, or belongs to another user -> `404 NOT_FOUND` (one answer for both).
     3. Destination account does not exist -> `200`, `destination.found = false`; the source info is still returned.
     4. Destination exists -> `200`, `destination.found = true` with the destination status and id.
 
@@ -21,8 +21,8 @@ info:
     The source `limit` is the transfer limit of the source account (GEN-03 money object, IRR).
 
     Account numbers are Sheba (`IR` + 24 digits). The token is the customer access token issued by S1 login (S3 only
-    forwards it; its format is described at `bearerAuth` below), and "valid" means: signature, expiry and type are fine,
-    it was not revoked, AND its user owns the source account.
+    forwards it; its format is described at `bearerAuth` below), and "valid" means: signature, issuer, audience, expiry
+    and type are fine and it was not revoked. Whether its user owns the source account is answered with 404.
 servers:
   - url: http://localhost:8081
     description: S1 on a developer machine
@@ -51,7 +51,7 @@ paths:
               destination_sheba: IR200990000000000000000003
       responses:
         '200':
-          description: Source exists and the token is valid. The destination may or may not exist (see `destination.found`).
+          description: The token is valid and the source account is the customer's. The destination may or may not exist (see `destination.found`).
           headers:
             X-Correlation-ID:
               $ref: '#/components/headers/CorrelationId'
@@ -114,8 +114,8 @@ components:
           public key and no key id: a token can be checked only by S1.
         - Claims: `sub` = the id of the user (a UUID v7 as a string, the same value as `User.id`), `type` = `access`
           (`refresh` for a refresh token, which is refused where an access token is needed), `ver` = the token version
-          of the user, `iat` and `exp` = seconds since 1970 (UTC). There is no `iss`, no `aud`, and no role or scope:
-          the role of the user is read from the database at every request.
+          of the user, `iat` and `exp` = seconds since 1970 (UTC), `iss` = `labbank-s1` and `aud` = `labbank` (both are
+          required). There is no role or scope: the role of the user is read from the database at every request.
         - Lifetime: access token 15 minutes, refresh token 7 days (`ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS`).
           The client refreshes with `POST /auth/refresh`; a service never does.
         - Revocation: blocking or deactivating a user makes all his tokens invalid at once (`ver` grows). The next call
@@ -124,7 +124,7 @@ components:
           invalid and the users log in again.
         - Clock: only S1 checks `exp`, with its own clock, so the clocks of other services do not matter.
 
-        It is read only after the source account was found (see the order of the checks).
+        It is checked first (see the order of the checks).
   parameters:
     CorrelationId:
       name: X-Correlation-ID
@@ -250,7 +250,7 @@ components:
               - field: source_sheba
                 message: String should match pattern '^IR[0-9]{24}$'
     InvalidToken:
-      description: The source account exists, but the token is missing, expired, forged or belongs to another user.
+      description: The token is missing, expired, forged or revoked. The answer does not say which.
       content:
         application/problem+json:
           schema:
@@ -260,10 +260,10 @@ components:
             title: Unauthorized
             status: 401
             code: UNAUTHORIZED
-            detail: Token is not valid for the source account
+            detail: Token is not valid
             correlation_id: 0192a7e5-3b0d-7c55-9a51-0c7e2b1d8f40
     SourceNotFound:
-      description: No account with the source Sheba exists. Nothing else is checked.
+      description: No account with the source Sheba exists, or it belongs to another user.
       content:
         application/problem+json:
           schema:

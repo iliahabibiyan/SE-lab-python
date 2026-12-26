@@ -128,7 +128,7 @@ def get_user(
 ):
     """US3: profile of one user: own, or a customer for an officer, or anybody for the admin."""
     key = str(user_id)
-    ensure_can_view_user(current_user, key)  # before the lookup: no hint whether the id exists
+    ensure_can_view_user(current_user, key)  # before the lookup: a customer never reaches the database with it
 
     user = db.get(User, key)
     if user is None or not can_see_user(current_user, user):  # the same answer: staff stay unknown to an officer
@@ -205,11 +205,12 @@ def update_user(
 ):
     """US4: update the phone number, address and postal code (own profile, or any profile for the ADMIN)."""
     key = str(user_id)
-    ensure_can_edit_user(current_user, key)  # before the lookup: no hint whether the id exists
+    ensure_can_view_user(current_user, key)  # a customer: 404 for everybody else
 
     user = db.get(User, key)
-    if user is None:
+    if user is None or not can_see_user(current_user, user):
         raise ApiError(404, "NOT_FOUND", USER_NOT_FOUND)
+    ensure_can_edit_user(current_user, key)  # an officer sees a customer but may not edit him: 403
 
     new = body.model_dump()
     old = {name: getattr(user, name) for name in new}

@@ -26,7 +26,7 @@ URL = "/api/v1/accounts/transfer-check"
 SOURCE = build_sheba("0000000000000000031")
 DESTINATION = build_sheba("0000000000000000032")
 UNKNOWN_LABBANK = build_sheba("0000000000000000039")
-EXTERNAL = "IR120170000000000000000033"  # bank code 017: another bank
+EXTERNAL = "IR850170000000000000000033"  # bank code 017: another bank
 NOT_FOUND = {"found": False, "account_id": None, "active": None}
 DEFAULT_LIMIT = {"amount": 50_000_000, "currency": "IRR"}
 
@@ -119,12 +119,19 @@ def test_source_with_an_owner_that_is_not_active_is_reported_not_active(client):
 
 
 # ---------- the order of the checks ----------
-def test_unknown_source_is_404_before_the_token_is_looked_at(client):
+def test_who_asks_is_checked_before_the_source(client):
     setup(client)
     for headers in ({}, {"Authorization": "Bearer not-a-jwt"}):
-        response = check(client, source=UNKNOWN_LABBANK, headers=headers)
-        assert_matches_contract(response, "checkTransferAccounts", 404)
-        assert response.json()["code"] == "NOT_FOUND"
+        for source in (SOURCE, UNKNOWN_LABBANK):  # without a token nothing is said about the account
+            response = check(client, source=source, headers=headers)
+            assert_matches_contract(response, "checkTransferAccounts", 401)
+
+
+def test_unknown_source_is_404(client):
+    setup(client)
+    response = check(client, source=UNKNOWN_LABBANK)
+    assert_matches_contract(response, "checkTransferAccounts", 404)
+    assert response.json()["code"] == "NOT_FOUND"
 
 
 def test_source_in_another_bank_is_404(client):
@@ -150,17 +157,19 @@ def test_a_missing_or_bad_token_is_401(client):
     assert_matches_contract(check(client, headers={}), "checkTransferAccounts", 401)
 
 
-def test_the_token_of_somebody_else_is_401(client):
+def test_the_token_of_somebody_else_is_404(client):
     setup(client)
     other_token = token_for(client, national_code=OTHER_NATIONAL_CODE)
-    assert check(client, headers=auth_header(other_token)).status_code == 401
+    response = check(client, headers=auth_header(other_token))
+    assert response.status_code == 404
+    assert response.json()["detail"] == check(client, source=UNKNOWN_LABBANK).json()["detail"]
 
 
 def test_a_staff_token_is_not_enough_for_the_account_of_a_customer(client):
     setup(client)
     make_admin(OTHER_NATIONAL_CODE)  # the other user becomes staff, but the source account is not his
     staff_token = token_for(client, national_code=OTHER_NATIONAL_CODE)
-    assert check(client, headers=auth_header(staff_token)).status_code == 401
+    assert check(client, headers=auth_header(staff_token)).status_code == 404
 
 
 def test_a_revoked_token_is_401(client):
