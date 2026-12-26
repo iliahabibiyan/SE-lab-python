@@ -27,15 +27,15 @@ def test_user_can_read_own_profile(client):
 def test_user_can_not_read_another_profile(client):
     _, other = two_users(client)
     response = client.get(f"{URL}/{other['id']}", headers=auth_header(token_for(client)))
-    assert response.status_code == 403
+    assert response.status_code == 404
     assert response.headers["content-type"].startswith("application/problem+json")
-    assert response.json()["code"] == "FORBIDDEN"
+    assert response.json()["code"] == "NOT_FOUND"
 
 
-def test_normal_user_gets_403_even_if_the_id_does_not_exist(client):
+def test_normal_user_gets_404_if_the_id_does_not_exist(client):
     two_users(client)
     response = client.get(f"{URL}/{new_id()}", headers=auth_header(token_for(client)))
-    assert response.status_code == 403  # same answer as for an existing profile: no hint about existence
+    assert response.status_code == 404  # same answer as for an existing profile: no hint about existence
 
 
 def test_admin_can_read_any_profile(client):

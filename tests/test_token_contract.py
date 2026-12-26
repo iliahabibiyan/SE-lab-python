@@ -17,7 +17,8 @@ def test_the_access_token_has_the_shape_the_contract_describes():
 
     assert jwt.get_unverified_header(token)["alg"] == "HS256"
     claims = claims_of(token)
-    assert set(claims) == {"sub", "type", "ver", "iat", "exp"}  # no iss, no aud, no role
+    assert set(claims) == {"iss", "aud", "sub", "type", "ver", "iat", "exp"}  # no role
+    assert (claims["iss"], claims["aud"]) == ("labbank-s1", "labbank")
     assert claims["sub"] == user_id
     assert uuid.UUID(claims["sub"]).version == 7
     assert (claims["type"], claims["ver"]) == ("access", 2)
@@ -26,7 +27,7 @@ def test_the_access_token_has_the_shape_the_contract_describes():
 
 def test_the_refresh_token_has_the_same_shape_with_its_own_type_and_lifetime():
     claims = claims_of(create_refresh_token(new_id()))
-    assert set(claims) == {"sub", "type", "ver", "iat", "exp"}
+    assert set(claims) == {"iss", "aud", "sub", "type", "ver", "iat", "exp"}
     assert claims["type"] == "refresh"
     assert claims["exp"] - claims["iat"] == REFRESH_TOKEN_DAYS * 24 * 3600
 

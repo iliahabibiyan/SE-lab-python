@@ -84,11 +84,11 @@ def test_user_endpoints_for_a_normal_user(client):
     assert_matches_contract(client.get(f"{API}/users", headers=headers), "listUsers", 200)
     assert_matches_contract(client.get(f"{API}/users", params={"limit": 0}, headers=headers), "listUsers", 400)
     assert_matches_contract(client.get(f"{API}/users/{me['id']}", headers=headers), "getUser", 200)
-    assert_matches_contract(client.get(f"{API}/users/{other['id']}", headers=headers), "getUser", 403)
+    assert_matches_contract(client.get(f"{API}/users/{other['id']}", headers=headers), "getUser", 404)
     assert_matches_contract(client.get(f"{API}/users/not-a-uuid", headers=headers), "getUser", 400)
     assert_matches_contract(client.put(f"{API}/users/{me['id']}", json=new_data, headers=headers), "updateUser", 200)
     assert_matches_contract(client.put(f"{API}/users/{me['id']}", json={}, headers=headers), "updateUser", 400)
-    assert_matches_contract(client.put(f"{API}/users/{other['id']}", json=new_data, headers=headers), "updateUser", 403)
+    assert_matches_contract(client.put(f"{API}/users/{other['id']}", json=new_data, headers=headers), "updateUser", 404)
     body = {"status": "BLOCKED"}
     assert_matches_contract(
         client.patch(f"{API}/users/{other['id']}/status", json=body, headers=headers),

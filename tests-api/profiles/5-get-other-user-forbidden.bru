@@ -1,5 +1,5 @@
 meta {
-  name: Get another user's profile (403)
+  name: Get another user's profile (404)
   type: http
   seq: 5
 }
@@ -16,9 +16,9 @@ auth:bearer {
 
 tests {
   // the logged-in user is a normal user, so he can not see the profile of "users/4-register-other-user"
-  test("403 FORBIDDEN with problem+json body", function () {
-    expect(res.status).to.equal(403);
+  test("404 NOT_FOUND with problem+json body", function () {
+    expect(res.status).to.equal(404);
     expect(res.headers["content-type"]).to.contain("application/problem+json");
-    expect(res.body.code).to.equal("FORBIDDEN");
+    expect(res.body.code).to.equal("NOT_FOUND");
   });
 }

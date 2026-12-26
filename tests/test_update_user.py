@@ -123,16 +123,16 @@ def test_user_can_not_edit_another_profile(client):
     register_user(client)
     other = register_other_user(client)
     response = client.put(f"{URL}/{other['id']}", json=NEW_DATA, headers=auth_header(token_for(client)))
-    assert response.status_code == 403
+    assert response.status_code == 404
     assert response.headers["content-type"].startswith("application/problem+json")
-    assert response.json()["code"] == "FORBIDDEN"
+    assert response.json()["code"] == "NOT_FOUND"
     assert stored_user(OTHER_NATIONAL_CODE).phone_number == other["phone_number"]  # unchanged
 
 
-def test_normal_user_gets_403_even_if_the_id_does_not_exist(client):
+def test_normal_user_gets_404_if_the_id_does_not_exist(client):
     register_user(client)
     response = client.put(f"{URL}/{new_id()}", json=NEW_DATA, headers=auth_header(token_for(client)))
-    assert response.status_code == 403  # same answer as for an existing profile: no hint about existence
+    assert response.status_code == 404  # same answer as for an existing profile: no hint about existence
 
 
 def test_admin_can_edit_another_profile(client):

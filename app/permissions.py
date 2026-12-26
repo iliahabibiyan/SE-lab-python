@@ -16,6 +16,10 @@ ADMIN = "ADMIN"
 # Bank staff: they act for customers, e.g. open an account for a customer.
 STAFF_ROLES = (ADMIN, OFFICER)
 
+# One rule for every endpoint (session 12): something that belongs to somebody else and that the caller can not see is
+# 404, exactly like something that does not exist. 403 is for an action that the role does not allow.
+USER_NOT_FOUND = "User not found"
+
 
 def is_admin(user: User) -> bool:
     return user.role == ADMIN
@@ -31,7 +35,7 @@ def can_see_user(current_user: User, target: User) -> bool:
 def ensure_can_view_user(current_user: User, target_user_id: str) -> None:
     """Rule of US3, the part that needs no lookup: a customer can see only his own profile."""
     if current_user.id != target_user_id and current_user.role not in STAFF_ROLES:
-        raise ApiError(403, "FORBIDDEN", "You are not allowed to view this profile")
+        raise ApiError(404, "NOT_FOUND", USER_NOT_FOUND)
 
 
 def ensure_can_edit_user(current_user: User, target_user_id: str) -> None:
@@ -62,4 +66,4 @@ require_admin = require_roles(ADMIN)
 def ensure_can_open_account(current_user: User, owner_user_id: str) -> None:
     """Rule of US6: a customer opens accounts only for himself; staff for others (an officer only for customers)."""
     if current_user.id != owner_user_id and current_user.role not in STAFF_ROLES:
-        raise ApiError(403, "FORBIDDEN", "You are not allowed to open an account for this user")
+        raise ApiError(404, "NOT_FOUND", USER_NOT_FOUND)
