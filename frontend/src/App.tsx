@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { fetchMe } from "./api/auth";
 import type { User } from "./api/auth";
-import { clearToken, getToken, setToken, tokenUserId } from "./api/session";
+import { tokenUserId } from "./api/session";
 import { AccountList } from "./components/AccountList";
 import { LoginForm } from "./components/LoginForm";
 import { OpenAccountForm } from "./components/OpenAccountForm";
@@ -22,7 +22,7 @@ const SESSION_ENDED = "Your session has ended. Please log in again.";
 const DEACTIVATED = "Your profile is inactive now. Ask the bank to activate it again.";
 
 export default function App() {
-  const [token, setTokenState] = useState<string | null>(getToken);
+  const [token, setToken] = useState<string | null>(null); // only in memory, never in the storage of the browser
   const [me, setMe] = useState<User | null>(null);
   const userId = token ? tokenUserId(token) : null; // known at once, so the accounts are asked while /auth/me is on its way
   const [refreshKey, setRefreshKey] = useState(0);
@@ -44,8 +44,7 @@ export default function App() {
       if (result.kind === "ok") {
         setMe(result.user);
       } else if (result.kind === "invalid") {
-        clearToken(); // the token is not valid any more
-        setTokenState(null);
+        setToken(null); // the token is not valid any more
         setNotice(SESSION_ENDED);
       } else {
         setMeUnreachable(true); // keep the token: the server may only be busy for a moment
@@ -63,14 +62,12 @@ export default function App() {
 
   function logIn(newToken: string) {
     setToken(newToken);
-    setTokenState(newToken);
     setNotice(null);
   }
 
   // The user logs out, or the session ended (the token ran out or the server answered 401).
   const endSession = useCallback((message: string | null) => {
-    clearToken();
-    setTokenState(null);
+    setToken(null);
     setMe(null);
     setMeUnreachable(false);
     setTab("accounts");
