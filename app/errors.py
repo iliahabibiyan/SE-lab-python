@@ -56,6 +56,13 @@ def problem_response(
     return JSONResponse(body, status_code=status, headers=headers, media_type="application/problem+json")
 
 
+def safe_message(error: dict) -> str:
+    """The message of a validation error without any part of the value that was sent."""
+    if error["type"] in ("uuid_parsing", "uuid_type"):  # pydantic would quote a character of the input
+        return "Input should be a valid UUID"
+    return error["msg"].removeprefix("Value error, ")
+
+
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def handle_api_error(request: Request, exc: ApiError):
@@ -65,8 +72,8 @@ def register_error_handlers(app: FastAPI) -> None:
     async def handle_validation_error(request: Request, exc: RequestValidationError):
         errors = [
             {
-                "field": ".".join(str(p) for p in e["loc"][1:]),
-                "message": e["msg"].removeprefix("Value error, "),
+                "field": ".".join(str(p) for p in e["loc"][1:])[:60],  # an unknown field is named by the caller
+                "message": safe_message(e),
             }
             for e in exc.errors()
         ]

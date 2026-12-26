@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
+from app.iban import is_valid_sheba
 from app.validators import (
     is_valid_national_code,
     is_valid_phone,
@@ -230,6 +231,13 @@ class TransferCheckRequest(BaseModel):
     @classmethod
     def clean_sheba(cls, v):
         return normalize_digits(v).upper() if isinstance(v, str) else v
+
+    @field_validator("source_sheba", "destination_sheba")
+    @classmethod
+    def check_digits(cls, v):  # GEN-13: the two digits after IR must fit the rest (mod 97)
+        if not is_valid_sheba(v):
+            raise ValueError("Sheba number is not valid")
+        return v
 
 
 class SourceAccountInfo(BaseModel):
