@@ -179,7 +179,7 @@ def test_account_endpoints(client, monkeypatch):
     assert_matches_contract(
         client.post(f"{API}/accounts", json={"user_id": other["id"]}, headers=headers),
         "createAccount",
-        403,
+        404,
     )
     assert_matches_contract(client.post(f"{API}/accounts", json={}, headers=headers), "createAccount", 400)
     monkeypatch.setattr(accounts_router, "MAX_ACCOUNTS_PER_USER", 1)
