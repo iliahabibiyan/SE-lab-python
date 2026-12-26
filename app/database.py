@@ -23,9 +23,7 @@ _is_sqlite = DATABASE_URL.startswith("sqlite")
 _connect_args = {"check_same_thread": False} if _is_sqlite else {}
 _pool_args = {} if _is_sqlite else {"pool_size": POOL_SIZE, "max_overflow": MAX_OVERFLOW}
 # hide_parameters: the text of a database error must not carry the values of the query (national code, password hash)
-engine = create_engine(
-    DATABASE_URL, pool_pre_ping=True, hide_parameters=True, connect_args=_connect_args, **_pool_args
-)
+engine = create_engine(DATABASE_URL, pool_pre_ping=True, hide_parameters=True, connect_args=_connect_args, **_pool_args)
 SessionLocal = sessionmaker(bind=engine, autoflush=False)
 
 
