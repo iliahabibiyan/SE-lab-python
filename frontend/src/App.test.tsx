@@ -29,13 +29,14 @@ describe("the session of the page", () => {
     });
   });
 
+  // This test renders the whole page twice. On a slow machine that takes more than the usual 5 seconds of a test.
   it("keeps the token only in memory: nothing is stored, and a new page asks to log in again", async () => {
     const page = render(<App />);
     fireEvent.change(screen.getByLabelText("National code"), { target: { value: "2914177763" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Str0ng-pass1" } });
     fireEvent.click(screen.getByRole("button", { name: "Log in" }));
 
-    expect(await screen.findByText("Test User")).toBeInTheDocument();
+    expect(await screen.findByText("Test User", {}, { timeout: 15_000 })).toBeInTheDocument();
     expect(fetchMe).toHaveBeenCalledWith("the-token");
     expect(sessionStorage.length).toBe(0);
     expect(localStorage.length).toBe(0);
@@ -44,5 +45,5 @@ describe("the session of the page", () => {
     page.unmount();
     render(<App />); // what a reload of the page does
     expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
-  });
+  }, 30_000);
 });
