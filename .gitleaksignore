@@ -1,0 +1,11 @@
+# Findings of gitleaks that are not secrets. Fingerprint: commit:file:rule:line (docs/security.md).
+
+# Example values of access_token and refresh_token in the OpenAPI contract: documentation, never issued by the service
+596917294db40d4bd01932a968c1b1718bbbdda7:openapi/account.yaml:generic-api-key:68
+3a2f2195dad739dc93e17cc07a7910a35b611bd8:openapi/account.yaml:generic-api-key:242
+3a2f2195dad739dc93e17cc07a7910a35b611bd8:openapi/account.yaml:generic-api-key:243
+
+# The same example values, copied into the API types that openapi-typescript generates from the contract
+40922d60ffe1d1f8fe1092b221eb226fbbaaeaf7:frontend/src/api/schema.d.ts:generic-api-key:283
+40922d60ffe1d1f8fe1092b221eb226fbbaaeaf7:frontend/src/api/schema.d.ts:generic-api-key:284
+40922d60ffe1d1f8fe1092b221eb226fbbaaeaf7:frontend/src/api/schema.d.ts:generic-api-key:597
