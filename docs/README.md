@@ -2,6 +2,8 @@
 
 | فایل / پوشه | چیست |
 |---|---|
+| [system-reference.md](system-reference.md) | مرجع کامل رفتار سرویس: قاعده‌ها، محدودیت‌ها، خطاها و حالت‌های خاص |
+| [file-map.md](file-map.md) | هر فایل مخزن چیست و هر کار کجاست |
 | [system-overview.md](system-overview.md) | معرفی کامل: نقش‌ها، انواع حساب، قابلیت‌ها و روند کار |
 | [user-stories.md](user-stories.md) | استوری‌ها و تسک‌ها و وضعیت هر کدام |
 | [service-communications.md](service-communications.md) | ارتباط S1 با S2، S3، RabbitMQ و بقیه |

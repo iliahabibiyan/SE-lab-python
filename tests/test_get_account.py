@@ -104,6 +104,8 @@ def test_seed_tells_s2_about_the_demo_accounts(client, monkeypatch):
     monkeypatch.setattr("app.seed.get_s2_client", lambda: fake)
     seed_demo_data()
     assert {call[0] for call in fake.calls} == {account["id"] for account in ACCOUNTS}
+    blocked = [account["id"] for account in ACCOUNTS if account["status"] == "BLOCKED"]
+    assert [(call[0], call[1]) for call in fake.status_calls] == [(account_id, False) for account_id in blocked]
 
 
 def test_seed_still_works_when_s2_is_down(client, monkeypatch):
