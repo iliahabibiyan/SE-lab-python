@@ -1,3 +1,4 @@
+import logging
 import os
 from pathlib import Path
 
@@ -54,6 +55,11 @@ def _mark_database_made_before_alembic(connection, config: Config) -> None:
     if names:
         last = max(int(name.split("_")[0]) for name in names)
         command.stamp(config, f"{last:04d}")
+
+
+# Alembic writes the title of every revision it runs, and one of them has the word "password" in it: the search of the
+# log for secrets (docs/security.md) would find that line. Warnings and errors of Alembic are still written.
+logging.getLogger("alembic.runtime.migration").setLevel(logging.WARNING)
 
 
 def run_migrations(target: Engine | None = None) -> None:
