@@ -90,13 +90,15 @@ sequenceDiagram
     participant S1
     participant DB as PostgreSQL
     S3->>S1: POST /api/v1/accounts/transfer-check + Bearer توکن مشتری
-    S1->>DB: حساب مبدأ با شبا
-    alt مبدأ نیست
-        S1-->>S3: 404
-    else توکن نامعتبر یا مالک دیگر
+    alt توکن نامعتبر
         S1-->>S3: 401
-    else
-        S1->>DB: مقصد (فقط اگر کد بانک 099 باشد)
-        S1-->>S3: 200 {source:{account_id, owner_id, active, limit}, destination:{found, account_id, active}}
+    else توکن درست
+        S1->>DB: حساب مبدأ با شبا
+        alt مبدأ نیست یا مال دیگری است
+            S1-->>S3: 404
+        else
+            S1->>DB: مقصد (فقط اگر کد بانک 099 باشد)
+            S1-->>S3: 200 {source:{account_id, owner_id, active, limit}, destination:{found, account_id, active}}
+        end
     end
 ```

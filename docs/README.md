@@ -6,6 +6,8 @@
 | [user-stories.md](user-stories.md) | استوری‌ها و تسک‌ها و وضعیت هر کدام |
 | [service-communications.md](service-communications.md) | ارتباط S1 با S2، S3، RabbitMQ و بقیه |
 | [access-control.md](access-control.md) | قواعد دسترسی و دلیلشان |
+| [threat-model.md](threat-model.md) | مدل تهدید: جریان داده، STRIDE، تصمیم‌ها و ریسک‌ها (جلسه ۱۲) |
+| [security.md](security.md) | Secretها، اسکن وابستگی، لاگ و سرآیندها |
 | [test-matrix.md](test-matrix.md) | ماتریس تست |
 | [resilience.md](resilience.md) | سیاست Timeout و Retry و رخدادها |
 | [concurrency.md](concurrency.md) | بخش‌های بحرانی و هم‌زمانی |
