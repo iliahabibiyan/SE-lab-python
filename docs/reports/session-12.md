@@ -16,14 +16,14 @@
 
 همه در `tests/test_attacks.py`: توکن جعلی و منقضی، BOLA حساب و پروفایل، انتقال از حساب دیگری، لو رفتن وجود شبا، Endpoint کارکنان، حدس رمز، بدنه‌ی بزرگ، مبلغ نامعتبر، رقم کنترل شبا، فیلد غیرمجاز، نشت در خطا و لاگ، CORS. فرانت: `frontend/src/App.test.tsx` (توکن ذخیره نمی‌شود).
 
-اجرای سبز CI: ⏳
+اجرای سبز CI: https://github.com/iliahabibiyan/SE-lab-python/actions/runs/52059701526
 
 ## ۳. gitleaks و اسکن وابستگی
 
 | | پیش | پس |
 |---|---|---|
-| یافته‌های gitleaks | 6 | ⏳ |
-| یافته‌ی وابستگی‌های سرویس (`pip-audit`، بدون درجه‌ی شدت) | 22 (همه `pyjwt`) | ⏳ |
+| یافته‌های gitleaks | 6 | 0 (`no leaks found`) |
+| یافته‌ی وابستگی‌های سرویس (`pip-audit`، بدون درجه‌ی شدت) | 22 (همه `pyjwt`) | 0 (`No known vulnerabilities found`) |
 | آسیب‌پذیری بالا یا بحرانی در فرانت‌اند | 0 | 0 |
 
 Secret واقعی پیدا نشد؛ `pyjwt` به 2.15.0 رفت؛ شش مقدار نمونه‌ی OpenAPI با دلیل در `.gitleaksignore` آمد.
