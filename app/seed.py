@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from app.clients.s2_client import S2Unavailable, get_s2_client
 from app.database import SessionLocal
 from app.models import Account, User
+from app.s2_sync import deliver, mark_pending
 from app.security import hash_password
 
 logger = logging.getLogger("labbank")
@@ -105,22 +106,28 @@ def seed_demo_data() -> None:
 
 
 def tell_s2_about_the_demo_accounts() -> None:
-    """Tell S2 about demo accounts before it posts entries; repeating this call is harmless."""
+    """Tell S2 about the demo accounts, also that one of them is BLOCKED. Repeating this is harmless, and what S2 does
+    not take now (it may start later than S1) stays in s2_pending and the relay sends it again."""
     if not os.getenv("S2_BASE_URL"):
         return  # S2 is not configured (for example when S1 runs alone)
     client = get_s2_client()
     for data in ACCOUNTS:
-        try:
-            client.account_created(data["id"])
-        except S2Unavailable as error:  # S2 may start later; S1 must start anyway
-            logger.warning(
-                json.dumps(
-                    {
-                        "level": "WARNING",
-                        "service": "S1-ACC",
-                        "event": "s2_unavailable",
-                        "account_id": data["id"],
-                        "error": str(error),
-                    }
+        with SessionLocal() as db:
+            if db.get(Account, data["id"]) is None:
+                continue  # the demo data could not be written
+            mark_pending(db, data["id"], None, send_create=True)
+            db.commit()
+            try:
+                deliver(db, client, data["id"])
+            except S2Unavailable as error:  # S1 must start anyway
+                logger.warning(
+                    json.dumps(
+                        {
+                            "level": "WARNING",
+                            "service": "S1-ACC",
+                            "event": "s2_unavailable",
+                            "account_id": data["id"],
+                            "error": str(error),
+                        }
+                    )
                 )
-            )

@@ -9,7 +9,7 @@
 | محمدرضا رضویان | ۴۰۳۳۱۰۶۵ | `mreza127` |
 | ایلیا حبیبیان‌فرد | ۴۰۳۳۱۴۱۰ | `iliahabibiyan` |
 
-برای فهمیدن سرویس از [`docs/system-overview.md`](docs/system-overview.md) شروع کنید.
+برای فهمیدن سرویس از [`docs/system-reference.md`](docs/system-reference.md) (همه‌ی قاعده‌ها و حالت‌های خاص) و برای پیدا کردن فایل‌ها از [`docs/file-map.md`](docs/file-map.md) شروع کنید.
 
 ## اجرای سریع (Docker)
 ```bash
@@ -50,7 +50,7 @@ docker compose up --build
 | مورد | مقدار |
 |---|---|
 | Endpoint | `POST /api/v1/accounts/transfer-check` با `Authorization: Bearer <توکن مشتری>` |
-| قرارداد | [`docs/contracts/s1-transfer-check.openapi.yaml`](docs/contracts/s1-transfer-check.openapi.yaml) (تگ `contract-v1`) |
+| قرارداد | [`docs/contracts/s1-transfer-check.openapi.yaml`](docs/contracts/s1-transfer-check.openapi.yaml) (نسخه‌ی `1.2.0`) |
 | پورت | `8081` بعد از `docker compose up --build -d` |
 | شناسه‌های Seed | جدول داده‌ی دمو بالا؛ توکن با `POST /api/v1/auth/login` گرفته می‌شود |
 | تست‌ها | `tests/test_transfer_check.py` (موفق و خطا) |
@@ -108,14 +108,14 @@ pytest -m "not postgres"                 # بقیه (روی SQLite موقت)
 | `S1_PORT`، `FRONTEND_PORT`، `DB_HOST_PORT`، `RABBITMQ_PORT`، `RABBITMQ_UI_PORT` | 8081، 8080، 5432، 5672، 15672 | پورت‌های منتشرشده (فقط Compose) |
 
 ## مایگریشن دیتابیس
-مایگریشن‌ها در `alembic/versions` هستند (`0001` تا `0015`) و سرویس هنگام شروع `alembic upgrade head` را اجرا می‌کند.
+مایگریشن‌ها در `alembic/versions` هستند (`0001` تا `0016`) و سرویس هنگام شروع `alembic upgrade head` را اجرا می‌کند.
 ```bash
 alembic upgrade head
-alembic revision -m "add something" --rev-id 0016     # نسخه‌ی بعدی؛ upgrade() و downgrade() را بنویسید
+alembic revision -m "add something" --rev-id 0017     # نسخه‌ی بعدی؛ upgrade() و downgrade() را بنویسید
 alembic downgrade -1
 ```
 مایگریشن مرج‌شده هرگز ویرایش نمی‌شود. بعد از مرج، هش فایل جدید را به `FROZEN` در `tests/test_migrations.py` اضافه کنید:
-`python -c "import hashlib,pathlib; p=pathlib.Path('alembic/versions/0016_<name>.py'); print(hashlib.sha256(p.read_text(encoding='utf-8').replace('\r\n','\n').strip().encode()).hexdigest())"`
+`python -c "import hashlib,pathlib; p=pathlib.Path('alembic/versions/0017_<name>.py'); print(hashlib.sha256(p.read_text(encoding='utf-8').replace('\r\n','\n').strip().encode()).hexdigest())"`
 
 ## متریک و داشبورد (جلسه ۱۱)
 `GET /metrics` (روی پورت سرویس، نه از راه nginx) یک Histogram به نام `http_request_duration_seconds` با برچسب‌های `method`، `route` (الگوی مسیر، مثل `/api/v1/accounts/{account_id}`) و `status` می‌دهد؛ نرخ، خطا و زمان پاسخ از همین یکی به دست می‌آیند. Prometheus آن را هر ۵ ثانیه می‌خواند و Grafana داشبورد `docs/dashboards/s1-red-dashboard.json` را نشان می‌دهد. سرویس با یک Worker اجرا می‌شود؛ با چند Worker باید `PROMETHEUS_MULTIPROC_DIR` را روشن کرد. نتیجه‌ی اندازه‌گیری‌ها: [`docs/performance.md`](docs/performance.md).
@@ -126,7 +126,8 @@ alembic downgrade -1
 S1 رخداد `AccountStatusChanged` را وقتی وضعیت یک حساب عوض می‌شود با الگوی Transactional Outbox روی Exchange پایدار `labbank.events` (کلید `account.AccountStatusChanged`) منتشر می‌کند. جزئیات: [`docs/events/account-status-changed.md`](docs/events/account-status-changed.md).
 
 ## CI و انتشار
-- `.github/workflows/ci.yml` روی هر PR: `backend` (ruff، تست روی SQLite و PostgreSQL واقعی، پوشش، ساخت Image)، `frontend` (eslint، تست، build، به‌روز بودن تایپ‌های API) و `contract` (redocly lint).
+- `.github/workflows/ci.yml` روی هر PR: `backend` (ruff، تست روی SQLite و PostgreSQL واقعی، پوشش، ساخت Image)، `frontend` (eslint، تست، build، به‌روز بودن تایپ‌های API) و `contract` (redocly lint)؛ و `perf-smoke` (آزمون بار کوچک).
+- `.github/workflows/security.yml`: `secrets` (gitleaks روی کل تاریخچه) و `dependencies` (`pip-audit` و `npm audit`). جزئیات: [`docs/security.md`](docs/security.md).
 - پیش از PR: `ruff check . && ruff format --check . && pytest`.
 - انتشار: `version` را در `main.py` عوض کنید، مرج کنید، سپس `git tag vX.Y.Z && git push origin vX.Y.Z`. `release.yml` Image را یک‌بار می‌سازد و روی `ghcr.io/<owner>/labbank-account:X.Y.Z` می‌گذارد؛ Digest در خلاصه‌ی اجرا است. سپس خط `ACCOUNT_IMAGE` را با PR در `labbank-platform` عوض کنید.
 
