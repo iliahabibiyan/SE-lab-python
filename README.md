@@ -55,7 +55,7 @@ docker compose up --build
 | شناسه‌های Seed | جدول داده‌ی دمو بالا؛ توکن با `POST /api/v1/auth/login` گرفته می‌شود |
 | تست‌ها | `tests/test_transfer_check.py` (موفق و خطا) |
 
-ترتیب بررسی: مبدأ ناموجود ← `404`؛ توکن نامعتبر یا مالک دیگر ← `401`؛ مقصد ناموجود ← `200` با `destination.found=false`.
+ترتیب بررسی: توکن نامعتبر ← `401`؛ مبدأ ناموجود یا مال دیگری ← `404`؛ مقصد ناموجود ← `200` با `destination.found=false`.
 
 ## اجرا بدون Docker
 ```bash
@@ -90,6 +90,7 @@ pytest -m "not postgres"                 # بقیه (روی SQLite موقت)
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL محلی | اتصال دیتابیس |
 | `JWT_SECRET` | مقدار توسعه در `.env.example` | کلید امضا، حداقل ۱۶ کاراکتر |
+| `MAX_BODY_BYTES` | 65536 | سقف بدنه‌ی درخواست (`413`) |
 | `ACCESS_TOKEN_MINUTES` / `REFRESH_TOKEN_DAYS` | 15 / 7 | عمر توکن‌ها |
 | `MAX_FAILED_LOGIN_ATTEMPTS` / `LOGIN_LOCK_MINUTES` | 5 / 15 | قفل ورود |
 | `MAX_ACCOUNTS_PER_USER` | 5 | حداکثر حساب **فعال** هر کاربر |

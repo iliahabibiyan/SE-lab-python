@@ -43,7 +43,7 @@ MAX_IN_FLIGHT = int(os.getenv("MAX_IN_FLIGHT") or 4)  # measured: 4 is better th
 MAX_QUEUE_WAIT_SECONDS = float(os.getenv("MAX_QUEUE_WAIT_SECONDS") or 0.5)
 check_limit_fits_the_pool(MAX_IN_FLIGHT, POOL_SIZE + MAX_OVERFLOW)
 
-app = FastAPI(title="S1 - Customer & Account Management", version="0.11.1", redirect_slashes=False, lifespan=lifespan)
+app = FastAPI(title="S1 - Customer & Account Management", version="0.12.0", redirect_slashes=False, lifespan=lifespan)
 app.add_middleware(BodyLimitMiddleware)  # added first = innermost: its 413 has the correlation id and the CORS headers
 app.middleware("http")(correlation_middleware)
 # inside CORS, so that a 503 carries the CORS headers too
