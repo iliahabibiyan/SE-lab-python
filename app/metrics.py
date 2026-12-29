@@ -27,6 +27,11 @@ REQUEST_DURATION = Histogram(
     buckets=BUCKETS,
 )
 
+S2_REJECTED = Counter(
+    "s2_rejected_total",
+    "Changes that S2 refused for good; they stay in s2_pending with their error (app/s2_sync.py)",
+)
+
 REQUESTS_REJECTED = Counter(
     "http_requests_rejected_total",
     "Requests answered with 503 because too many requests were inside the service (app/admission.py)",

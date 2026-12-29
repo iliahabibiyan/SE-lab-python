@@ -5,6 +5,7 @@ from pathlib import Path
 os.environ["DATABASE_URL"] = "sqlite:///" + (Path(tempfile.mkdtemp()) / "test.db").as_posix()
 os.environ["BCRYPT_ROUNDS"] = "4"
 os.environ["JWT_SECRET"] = "test-secret-key-only-for-unit-tests-123456"
+os.environ.pop("S2_BASE_URL", None)  # a relay to a real S2 must never start in the tests
 
 import pytest
 from fastapi.testclient import TestClient

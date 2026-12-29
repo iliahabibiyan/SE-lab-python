@@ -4,7 +4,8 @@ from sqlalchemy import func, select
 
 from app.cleanup import purge_old_rows
 from app.database import SessionLocal
-from app.models import IdempotencyKey, LoginAttempt
+from app.events import add_event
+from app.models import IdempotencyKey, LoginAttempt, OutboxEvent
 from app.utils import utcnow
 from tests.helpers import login, valid_payload
 
@@ -34,3 +35,19 @@ def test_old_login_attempts_are_removed(client):
     assert count(LoginAttempt) == 2  # the pair (address, code) and the code alone
     assert purge_old_rows(SessionLocal, now=utcnow() + timedelta(hours=25)) == (0, 2)
     assert count(LoginAttempt) == 0
+
+
+def test_published_events_are_removed_after_a_while_and_waiting_ones_stay(client):
+    with SessionLocal() as db:
+        add_event(db, "AccountStatusChanged", "old", {}, None)
+        add_event(db, "AccountStatusChanged", "waiting", {}, None)
+        db.commit()
+        old = db.scalars(select(OutboxEvent).where(OutboxEvent.payload.contains('"old"'))).one()
+        old.published_at = utcnow() - timedelta(days=8)
+        db.commit()
+
+    purge_old_rows(SessionLocal)
+
+    with SessionLocal() as db:
+        (row,) = db.scalars(select(OutboxEvent)).all()
+    assert '"waiting"' in row.payload

@@ -12,13 +12,14 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete
 
 from app.database import SessionLocal
-from app.models import IdempotencyKey, LoginAttempt
+from app.models import IdempotencyKey, LoginAttempt, OutboxEvent
 from app.utils import utcnow
 
 logger = logging.getLogger("labbank")
 
 IDEMPOTENCY_KEY_HOURS = int(os.getenv("IDEMPOTENCY_KEY_HOURS") or 24)
 LOGIN_ATTEMPT_HOURS = 24  # much longer than the lock itself
+OUTBOX_KEEP_DAYS = int(os.getenv("OUTBOX_KEEP_DAYS") or 7)  # published events are kept this long, for questions
 FIRST_RUN_AFTER_SECONDS = 60
 INTERVAL_SECONDS = 3600
 
@@ -33,6 +34,9 @@ def purge_old_rows(session_factory, now: datetime | None = None) -> tuple[int, i
         attempts = db.execute(
             delete(LoginAttempt).where(LoginAttempt.updated_at < now - timedelta(hours=LOGIN_ATTEMPT_HOURS))
         ).rowcount
+        db.execute(
+            delete(OutboxEvent).where(OutboxEvent.published_at < now - timedelta(days=OUTBOX_KEEP_DAYS))
+        )  # an event that was not published has no published_at and stays
         db.commit()
     return keys, attempts
 

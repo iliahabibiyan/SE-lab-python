@@ -90,6 +90,8 @@ class S2Pending(Base):
     next_attempt_at: Mapped[datetime]  # UTC
     correlation_id: Mapped[str | None] = mapped_column(Text, default=None)
     claimed_until: Mapped[datetime | None] = mapped_column(default=None)  # somebody is sending it until then
+    failed_at: Mapped[datetime | None] = mapped_column(default=None)  # S2 refused it for good; not repeated
+    last_error: Mapped[str | None] = mapped_column(Text, default=None)
 
 
 class OutboxEvent(Base):
@@ -102,3 +104,4 @@ class OutboxEvent(Base):
     payload: Mapped[str] = mapped_column(Text)  # the whole envelope as JSON
     created_at: Mapped[datetime]
     published_at: Mapped[datetime | None] = mapped_column(default=None)  # empty while the event is waiting
+    claimed_until: Mapped[datetime | None] = mapped_column(default=None)  # the relay is publishing it

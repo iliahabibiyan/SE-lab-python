@@ -2,15 +2,15 @@ import json
 import logging
 import os
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Protocol
 
-from sqlalchemy import select
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.models import OutboxEvent
-from app.utils import new_id
+from app.utils import new_id, utcnow
 
 logger = logging.getLogger("labbank")
 
@@ -18,6 +18,7 @@ EXCHANGE = "labbank.events"
 PRODUCER = "S1-ACC"
 EVENT_VERSION = 1
 BATCH = 50
+CLAIM_TIME = timedelta(minutes=2)  # longer than a whole round; frees the rows when the service stops in the middle
 
 
 def add_event(db: Session, event_type: str, aggregate_id: str, data: dict, correlation_id: str | None) -> None:
@@ -110,26 +111,49 @@ class OutboxRelay:
         self._thread: threading.Thread | None = None
 
     def run_once(self) -> int:
-        """One round. Returns how many events were sent. A broker problem ends the round; the rest waits."""
-        sent = 0
+        """One round. Returns how many events were sent. A broker problem ends the round; the rest waits.
+
+        No transaction is open while the broker is called: the rows are claimed first (so that a second instance does
+        not take them), published, and marked afterwards. A stop in between only means they are sent again.
+        """
+        waiting = self._claim()
+        sent: list[str] = []
+        for event_id, routing_key, payload in waiting:
+            try:
+                self.publisher.publish(routing_key, payload, event_id)
+            except Exception as error:  # only the type is logged: the message may contain the address and password
+                self._log("outbox_publish_failed", event_id, type(error).__name__)
+                break
+            sent.append(event_id)
+        if waiting:
+            self._finish([row[0] for row in waiting], sent)
+        return len(sent)
+
+    def _claim(self) -> list[tuple[str, str, str]]:
+        now = utcnow()
         with self.session_factory() as db:
-            waiting = db.scalars(
+            rows = db.scalars(
                 select(OutboxEvent)
-                .where(OutboxEvent.published_at.is_(None))
+                .where(
+                    OutboxEvent.published_at.is_(None),
+                    or_(OutboxEvent.claimed_until.is_(None), OutboxEvent.claimed_until < now),
+                )
                 .order_by(OutboxEvent.created_at, OutboxEvent.event_id)
                 .limit(BATCH)
                 .with_for_update(skip_locked=True)  # PostgreSQL: two instances do not take the same rows
             ).all()
-            for event in waiting:
-                try:
-                    self.publisher.publish(event.routing_key, event.payload, event.event_id)
-                except Exception as error:  # only the type is logged: the message may contain the address and password
-                    self._log("outbox_publish_failed", event.event_id, type(error).__name__)
-                    break
-                event.published_at = datetime.now(timezone.utc).replace(tzinfo=None)
-                sent += 1
+            waiting = [(row.event_id, row.routing_key, row.payload) for row in rows]
+            for row in rows:
+                row.claimed_until = now + CLAIM_TIME
             db.commit()
-        return sent
+        return waiting
+
+    def _finish(self, claimed: list[str], sent: list[str]) -> None:
+        with self.session_factory() as db:
+            if sent:
+                db.execute(update(OutboxEvent).where(OutboxEvent.event_id.in_(sent)).values(published_at=utcnow()))
+            db.execute(update(OutboxEvent).where(OutboxEvent.event_id.in_(claimed)).values(claimed_until=None))
+            db.commit()
 
     def start(self) -> None:
         self._thread = threading.Thread(target=self._loop, name="outbox-relay", daemon=True)

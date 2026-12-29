@@ -22,11 +22,11 @@ from app.seed import seed_demo_data
 
 async def lifespan(app: FastAPI):
     run_migrations()
+    s2_relay = start_s2_relay()  # tells S2 about changes, in the background; None when S2_BASE_URL is not set
     if os.getenv("SEED_DATA") == "1":  # demo data (docker-compose turns it on)
         seed_demo_data()
     relay = start_outbox_relay()  # None when RABBITMQ_URL is not set
     cleaner = start_cleaner()  # removes old Idempotency-Keys once an hour
-    s2_relay = start_s2_relay()  # sends S2 what it missed; None when S2_BASE_URL is not set
     try:
         yield
     finally:

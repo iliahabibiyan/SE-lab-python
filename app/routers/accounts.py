@@ -25,7 +25,7 @@ from app.permissions import (
     ensure_can_open_account,
     ensure_can_set_account_status,
 )
-from app.s2_sync import deliver, mark_pending
+from app.s2_sync import mark_pending, send_soon
 from app.schemas import (
     AccountCreate,
     AccountListResponse,
@@ -160,7 +160,7 @@ def create_account(
             continue
         db.refresh(account)
         try:
-            deliver(db, s2, account.id)
+            send_soon(db, s2, account.id)
         except S2Unavailable as error:  # S2 must not break opening an account (BO-05); the relay tries again
             logger.warning(
                 json.dumps(
@@ -284,7 +284,7 @@ def set_account_status(
         )
     )
     try:
-        deliver(db, s2, account.id)
+        send_soon(db, s2, account.id)
     except S2Unavailable as error:  # S2 must not undo a status change that is saved; the relay tries again
         logger.warning(
             json.dumps(
