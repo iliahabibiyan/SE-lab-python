@@ -88,9 +88,7 @@ def register_user(
         db.flush()  # the id of the user is created here
         # the audit row and the event are saved by the same commit as the user
         audit.record(db, user.id, "user_registered", user.id, "", "ACTIVE")
-        add_event(
-            db, "UserRegistered", user.id, {"user_id": user.id, "status": "ACTIVE"}, request.state.correlation_id
-        )
+        add_event(db, "UserRegistered", user.id, {"user_id": user.id, "status": "ACTIVE"}, request.state.correlation_id)
         if idempotency_key:
             answer = UserResponse.model_validate(user).model_dump(mode="json")
             remember_answer(db, scope, idempotency_key, fingerprint, 201, answer)

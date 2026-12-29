@@ -74,7 +74,8 @@ export interface paths {
         put?: never;
         /**
          * Register a new user
-         * @description The status of a new user is ACTIVE and the role is USER. The national code must be unique.
+         * @description The status of a new user is ACTIVE and the role is USER. The national code must be unique; the 409 answer does
+         *     not say which value was taken. After a few refused registrations from one address: 429 for a while.
          */
         post: operations["registerUser"];
         delete?: never;
@@ -299,8 +300,9 @@ export interface paths {
         get: operations["getTransferLimit"];
         /**
          * Set the transfer limit of an account
-         * @description Only staff (the ADMIN, or an OFFICER for a customer), never for an own account (403). The limit is the highest
-         *     amount of one transfer from this account.
+         * @description Only staff (the ADMIN, or an OFFICER for a customer), never for an own account (403). The limit is the DAILY
+         *     transfer limit of the account. S1 only keeps and reports it; the payment service (S3) counts what was used in a
+         *     day and refuses a transfer over the limit.
          */
         put: operations["updateTransferLimit"];
         post?: never;
@@ -604,7 +606,7 @@ export interface components {
                  *       "title": "Conflict",
                  *       "status": 409,
                  *       "code": "CONFLICT",
-                 *       "detail": "National code already exists",
+                 *       "detail": "The registration can not be completed. If you are already a customer, log in or ask your branch.",
                  *       "correlation_id": "0192a7e5-3b0d-7c55-9a51-0c7e2b1d8f40"
                  *     }
                  */
@@ -816,6 +818,7 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             409: components["responses"]["Conflict"];
+            429: components["responses"]["LoginLocked"];
         };
     };
     getUser: {
