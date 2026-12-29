@@ -30,7 +30,7 @@ def test_register_duplicate_national_code(client):
     assert response.headers["content-type"].startswith("application/problem+json")
     body = response.json()
     assert body["code"] == "CONFLICT"
-    assert body["detail"] == "National code already exists"
+    assert "National code" not in body["detail"]  # the answer does not say which value was taken
 
 
 def test_register_missing_fields(client):
@@ -100,3 +100,12 @@ def test_register_rejects_too_long_password(client):
 def test_validation_error_does_not_echo_the_password(client):
     response = client.post(URL, json=valid_payload(password="short"))
     assert "short" not in response.text
+
+
+def test_somebody_who_probes_national_codes_is_stopped(client, monkeypatch):
+    monkeypatch.setattr("app.lockout.MAX_DUPLICATE_REGISTRATIONS", 3)
+    assert client.post(URL, json=valid_payload()).status_code == 201
+
+    statuses = [client.post(URL, json=valid_payload()).status_code for _ in range(4)]
+
+    assert statuses == [409, 409, 409, 429]

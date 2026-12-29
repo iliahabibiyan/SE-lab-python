@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from app.clients.s2_client import get_s2_client
+from app.clients.s2_client import S2Rejected, S2Unavailable, get_s2_client
 from app.database import SessionLocal
 from app.models import Account, S2Pending
 from app.s2_sync import S2Relay, deliver, mark_pending, start_s2_relay
@@ -70,8 +70,7 @@ def test_a_failed_creation_is_kept_and_sent_again(client, fake_s2):
     relay = S2Relay(SessionLocal, fake_s2)
     fake_s2.down = False
 
-    assert relay.run_once() == 0  # not yet: the request itself may still be trying
-    assert relay.run_once(now=later()) == 1
+    assert relay.run_once() == 1
     assert fake_s2.calls[-1] == (account_id, "corr-10")
     assert fake_s2.status_calls == []  # an ACTIVE account: the creation says everything
     assert pending() == []
@@ -190,3 +189,70 @@ def test_a_row_that_somebody_is_sending_is_left_alone(client, fake_s2):
 def test_the_relay_does_not_start_without_s2(monkeypatch):
     monkeypatch.delenv("S2_BASE_URL", raising=False)
     assert start_s2_relay() is None
+
+
+class Refuses(FakeS2Client):
+    """S2 answers 400: it will never take this request."""
+
+    def account_created(self, account_id: str, correlation_id: str | None = None) -> None:
+        self.calls.append((account_id, correlation_id))
+        raise S2Rejected("S2 POST failed: 400", status=400)
+
+
+def test_what_s2_refuses_is_not_repeated_but_kept_with_its_error(client, fake_s2):
+    fake_s2.down = True
+    account_id, _ = open_account(client)
+    refusing = Refuses()
+    relay = S2Relay(SessionLocal, refusing)
+
+    assert relay.run_once() == 0
+    assert relay.run_once(now=later()) == 0
+
+    assert len(refusing.calls) == 1  # not a second time
+    with SessionLocal() as db:
+        row = db.get(S2Pending, account_id)
+        assert row.failed_at is not None and "400" in row.last_error
+
+
+def test_a_change_after_a_refusal_is_tried_again(client, fake_s2):
+    fake_s2.down = True
+    account_id, _ = open_account(client)
+    S2Relay(SessionLocal, Refuses()).run_once()
+    fake_s2.down = False
+
+    change_status(account_id, "BLOCKED")
+
+    assert S2Relay(SessionLocal, fake_s2).run_once() == 1
+    assert pending() == []
+
+
+class DoesNotKnowTheAccount(FakeS2Client):
+    def account_status_changed(self, account_id: str, active: bool, correlation_id: str | None = None) -> None:
+        raise S2Unavailable("S2 PATCH failed: 404", status=404)
+
+
+def test_an_account_that_s2_does_not_know_is_registered_again(client, fake_s2):
+    account_id, _ = open_account(client)
+    change_status(account_id, "BLOCKED")
+    relay = S2Relay(SessionLocal, DoesNotKnowTheAccount())
+    assert relay.run_once() == 0
+
+    assert pending()[0][1] is True  # the next round creates the account first
+    assert S2Relay(SessionLocal, fake_s2).run_once(now=later()) == 1
+    assert fake_s2.calls[-1][0] == account_id
+
+
+def test_with_a_running_relay_a_request_does_not_call_s2_itself(client, fake_s2, monkeypatch):
+    woken = []
+
+    class RunningRelay:
+        def wake(self) -> None:
+            woken.append(True)
+
+    monkeypatch.setattr("app.s2_sync._running", RunningRelay())
+
+    account_id, _ = open_account(client)
+
+    assert fake_s2.calls == []  # the answer did not wait for S2
+    assert woken == [True]
+    assert pending() == [(account_id, True, 1)]

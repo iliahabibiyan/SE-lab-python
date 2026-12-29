@@ -60,7 +60,7 @@
 
 **قید پایگاه‌داده (خط آخر دفاع):** `UNIQUE (national_code)`؛ این خودِ سازوکار است.
 
-**رفتار در Conflict:** خطای PostgreSQL `23505` (unique_violation) ← `409 CONFLICT` («National code already exists»)؛ با `Idempotency-Key` تکراری جواب اول برمی‌گردد.
+**رفتار در Conflict:** خطای PostgreSQL `23505` (unique_violation) ← `409 CONFLICT` (پیام کلی؛ نمی‌گوید چه چیزی تکراری است)؛ با `Idempotency-Key` تکراری جواب اول برمی‌گردد.
 
 **ترتیب قفل‌ها:** یک ردیف (ایندکس یکتا)؛ تراکنش دوم منتظر Commit اولی می‌ماند.
 

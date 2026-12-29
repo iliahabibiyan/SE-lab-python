@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from app.clients.s2_client import S2Unavailable, get_s2_client
 from app.database import SessionLocal
 from app.models import Account, User
-from app.s2_sync import deliver, mark_pending
+from app.s2_sync import mark_pending, send_soon
 from app.security import hash_password
 
 logger = logging.getLogger("labbank")
@@ -118,7 +118,7 @@ def tell_s2_about_the_demo_accounts() -> None:
             mark_pending(db, data["id"], None, send_create=True)
             db.commit()
             try:
-                deliver(db, client, data["id"])
+                send_soon(db, client, data["id"])
             except S2Unavailable as error:  # S1 must start anyway
                 logger.warning(
                     json.dumps(

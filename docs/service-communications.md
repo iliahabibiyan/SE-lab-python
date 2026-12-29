@@ -26,6 +26,10 @@ flowchart LR
 
 بدنه‌ی درخواست: `{"source_sheba": "IR…", "destination_sheba": "IR…"}`؛ پاسخ: `{source:{account_id, owner_id, active, limit:{amount,currency}}, destination:{found, account_id, active}}`. `owner_id` همیشه شناسه‌ی مالک واقعی حساب مبدأ از دیتابیس S1 است (نسخه‌ی قرارداد ۱٫۱٫۰).
 
+**تماس‌های S1 به S2 در پس‌زمینه‌اند:** پاسخ کاربر منتظر S2 نمی‌ماند ([resilience.md](resilience.md)).
+
+**رخدادهای S1:** `AccountStatusChanged`، `AccountOpened`، `UserRegistered` ([events/](events/)).
+
 **۵۰۳ زیر بار:** وقتی سرویس پر است (بیش از ۴ درخواست هم‌زمان و بیش از ۰٫۵ ثانیه انتظار) هر endpoint، از جمله `transfer-check`، `503 SERVICE_UNAVAILABLE` با `Retry-After: 1` می‌دهد. درخواست اجرا نشده و S3 باید آن را تکرارپذیر بداند.
 
 **ترتیب بررسی در transfer-check (مهم):** توکن نامعتبر ← `401`؛ مبدأ ناموجود یا متعلق به مشتری دیگر ← `404`؛ مقصد ناموجود ← `200` با `destination.found=false` (خطا نیست). `active` یعنی هم حساب و هم مالکش `ACTIVE` باشند.

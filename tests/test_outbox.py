@@ -3,7 +3,7 @@ import sys
 import types
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 import app.routers.accounts as accounts_router
 from app.database import SessionLocal
@@ -59,6 +59,9 @@ def account_and_staff(client):
     account_id = create_account(customer["id"], sheba=SHEBA)
     register_user(client)
     update_user(NATIONAL_CODE, role="ADMIN")
+    with SessionLocal() as db:  # the two registrations have events of their own: these tests are about status changes
+        db.execute(delete(OutboxEvent))
+        db.commit()
     return customer, account_id, auth_header(token_for(client))
 
 

@@ -25,7 +25,7 @@ from app.permissions import (
     ensure_can_open_account,
     ensure_can_set_account_status,
 )
-from app.s2_sync import deliver, mark_pending
+from app.s2_sync import mark_pending, send_soon
 from app.schemas import (
     AccountCreate,
     AccountListResponse,
@@ -152,6 +152,15 @@ def create_account(
                 remember_answer(db, scope, idempotency_key, fingerprint, 201, answer)
             # saved with the account: if the call below fails, or the service stops now, S2 is still told (later)
             mark_pending(db, account.id, request.state.correlation_id, send_create=True)
+            audit.record(db, current_user.id, "account_opened", account.id, "", account.account_type)
+            data = {
+                "account_id": account.id,
+                "user_id": account.user_id,
+                "account_type": account.account_type,
+                "currency": account.currency,
+                "status": account.status,
+            }
+            add_event(db, "AccountOpened", account.id, data, request.state.correlation_id)
             db.commit()
         except IntegrityError:
             db.rollback()
@@ -160,7 +169,7 @@ def create_account(
             continue
         db.refresh(account)
         try:
-            deliver(db, s2, account.id)
+            send_soon(db, s2, account.id)
         except S2Unavailable as error:  # S2 must not break opening an account (BO-05); the relay tries again
             logger.warning(
                 json.dumps(
@@ -213,7 +222,7 @@ def set_transfer_limit(
     current_user: User = Depends(require_staff),  # only ADMIN or OFFICER
     db: Session = Depends(get_db),
 ):
-    """Staff set the highest amount of one transfer from an account of somebody else."""
+    """Staff set the daily transfer limit of an account of somebody else (S3 enforces it)."""
     account = visible_account(db, account_id, current_user)
     if account.user_id == current_user.id:
         raise ApiError(403, "FORBIDDEN", "You can not change the limit of your own account")
@@ -284,7 +293,7 @@ def set_account_status(
         )
     )
     try:
-        deliver(db, s2, account.id)
+        send_soon(db, s2, account.id)
     except S2Unavailable as error:  # S2 must not undo a status change that is saved; the relay tries again
         logger.warning(
             json.dumps(
