@@ -75,6 +75,9 @@ def test_ten_parallel_registrations_with_one_national_code_create_one_user(pg_cl
     for run in range(REPEAT):
         with pg_session_factory() as db:
             db.execute(text("DELETE FROM users WHERE national_code = :code"), {"code": NATIONAL_CODE})
+            # every run makes 9 refused registrations; after 10 from one address the service stops them (429). That
+            # limit has its own test (test_register_user), so each run starts from zero here
+            db.execute(text("DELETE FROM login_attempts"))
             db.commit()
 
         def register(n, run=run):
