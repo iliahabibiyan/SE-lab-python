@@ -152,6 +152,15 @@ def create_account(
                 remember_answer(db, scope, idempotency_key, fingerprint, 201, answer)
             # saved with the account: if the call below fails, or the service stops now, S2 is still told (later)
             mark_pending(db, account.id, request.state.correlation_id, send_create=True)
+            audit.record(db, current_user.id, "account_opened", account.id, "", account.account_type)
+            data = {
+                "account_id": account.id,
+                "user_id": account.user_id,
+                "account_type": account.account_type,
+                "currency": account.currency,
+                "status": account.status,
+            }
+            add_event(db, "AccountOpened", account.id, data, request.state.correlation_id)
             db.commit()
         except IntegrityError:
             db.rollback()

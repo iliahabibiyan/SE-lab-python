@@ -33,7 +33,11 @@ def stored_role(user_id: str) -> str:
 def audit_rows() -> list[tuple]:
     with SessionLocal() as db:
         rows = db.scalars(select(AuditEntry).order_by(AuditEntry.created_at))
-        return [(r.action, r.actor_id, r.target_id, r.old_value, r.new_value, r.reason) for r in rows]
+        return [
+            (r.action, r.actor_id, r.target_id, r.old_value, r.new_value, r.reason)
+            for r in rows
+            if r.action not in ("user_registered", "account_opened")  # they have their own tests (test_creation_events)
+        ]
 
 
 def admin_and_customer(client):

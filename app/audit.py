@@ -1,8 +1,8 @@
 """Who changed what, and why (tasks 4.5 and 5.6).
 
 The row is added to the same transaction as the change, so there is never a change without its row.
-The actions and their target: user_status_changed, user_role_changed and contact_updated (a user),
-account_status_changed and transfer_limit_changed (an account).
+The actions and their target: user_registered, user_status_changed, user_role_changed and contact_updated (a user),
+account_opened, account_status_changed and transfer_limit_changed (an account).
 """
 
 from sqlalchemy.orm import Session
