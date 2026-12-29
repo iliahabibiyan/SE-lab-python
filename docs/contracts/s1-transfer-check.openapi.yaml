@@ -18,7 +18,8 @@ info:
     never from the token), so that S3 can compare it with the owner it knows.
 
     `active` is `true` only when the account status is ACTIVE and its owner is ACTIVE.
-    The source `limit` is the transfer limit of the source account (GEN-03 money object, IRR).
+    The source `limit` is the DAILY transfer limit of the source account (GEN-03 money object, IRR). S1 does not know
+    what was already transferred today: the caller adds up the transfers of the day and compares.
 
     Account numbers are Sheba (`IR` + 24 digits). The token is the customer access token issued by S1 login (S3 only
     forwards it; its format is described at `bearerAuth` below), and "valid" means: signature, issuer, audience, expiry

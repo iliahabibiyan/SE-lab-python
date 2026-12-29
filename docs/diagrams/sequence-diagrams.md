@@ -32,7 +32,7 @@ sequenceDiagram
     alt قفل است (کاربر یا کد ثبت‌نشده)
         S1-->>C: 429 + Retry-After
     else رمز غلط یا کاربر ناموجود
-        S1->>DB: شمارنده‌ی تلاش ناموفق +1 (در ۵ ام قفل ۱۵ دقیقه‌ای)
+        S1->>DB: شمارنده‌ها +1 (۵ برای نشانی و کد، ۵۰ برای کد؛ قفل ۱۵ دقیقه‌ای)
         S1-->>C: 401 UNAUTHORIZED
     else رمز درست ولی غیر ACTIVE
         S1-->>C: 403 FORBIDDEN
@@ -53,12 +53,15 @@ sequenceDiagram
     S1->>DB: مالک ACTIVE است؟ کمتر از ۵ حساب فعال دارد؟
     S1->>DB: INSERT accounts (شبای تولیدشده) + INSERT s2_pending + COMMIT
     S1-->>U: 201 AccountResponse
-    Note over S1,S2: بعد از Commit، همان درخواست
-    S1->>S2: POST /api/v1/accounts {account_id} (Idempotency-Key=account_id)
+    Note over S1,S2: درخواست کاربر منتظر S2 نمی‌ماند
+    S1->>S1: بیدار کردن Relay
+    S1->>S2: (پس‌زمینه) POST /api/v1/accounts {account_id} (Idempotency-Key=account_id)
     alt S2 جواب داد
         S1->>DB: حذف ردیف s2_pending
     else S2 جواب نداد
-        S1->>S1: لاگ s2_unavailable؛ Relay بعداً دوباره می‌فرستد
+        S1->>S1: Relay بعداً دوباره می‌فرستد
+    else S2 برای همیشه رد کرد
+        S1->>DB: failed_at و last_error
     end
 ```
 
@@ -73,8 +76,8 @@ sequenceDiagram
     participant S2
     K->>S1: PATCH /api/v1/accounts/{id}/status
     S1->>DB: قفل مالک و حساب؛ UPDATE status + INSERT outbox, audit_log, s2_pending (یک تراکنش)
-    S1->>S2: PATCH /accounts/{id}/status {active}
     S1-->>K: 200 AccountResponse
+    S1->>S2: (پس‌زمینه) PATCH /api/v1/accounts/{id}/status {active}
     loop هر ۰٫۵ ثانیه
         R->>DB: رخدادهای منتشرنشده
         R->>MQ: publish account.AccountStatusChanged

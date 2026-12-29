@@ -9,7 +9,7 @@
 | قواعد کد ملی، موبایل، کد پستی | `app/validators.py` |
 | شکل ورودی و خروجی‌ها | `app/schemas.py`، `app/auth_schemas.py` |
 | ورود و تمدید توکن | `app/routers/auth.py` |
-| قفل ۵ تلاش | `app/lockout.py` |
+| قفل ورود (نشانی و کد ملی) | `app/lockout.py` |
 | ساخت و بررسی توکن | `app/tokens.py`؛ پیدا کردن کاربر توکن: `app/dependencies.py` |
 | چه کسی چه کاری می‌تواند | `app/permissions.py` |
 | ثبت‌نام، پروفایل، وضعیت و نقش کاربر | `app/routers/users.py` |
@@ -61,7 +61,7 @@
 | `audit.py` | ثبت «چه کسی، چه چیزی، چرا» در همان تراکنش |
 | `auth_schemas.py` | ورودی و خروجی ورود و تمدید |
 | `body_limit.py` | `413` برای بدنه‌ی بزرگ |
-| `cleanup.py` | هر ساعت کلیدهای Idempotency و تلاش‌های ورود قدیمی را پاک می‌کند |
+| `cleanup.py` | هر ساعت کلیدهای Idempotency، تلاش‌های ورود و رخدادهای منتشرشده‌ی قدیمی را پاک می‌کند |
 | `clients/s2_client.py` | تماس HTTP با S2 با Timeout، Retry و توکن |
 | `database.py` | اتصال دیتابیس، Pool پانزده‌تایی، اجرای مایگریشن |
 | `dependencies.py` | کاربر توکن، `401` یکسان، بررسی نقش |
@@ -102,6 +102,7 @@
 | `0013` | سه نقش، تنها یک ADMIN، `audit_log` |
 | `0014` | `login_attempts` |
 | `0015`، `0016` | `s2_pending`؛ یک فرستنده برای هر حساب |
+| `0017` | ردشده‌ها در `s2_pending`؛ `claimed_until` در `outbox` |
 
 فایل مرج‌شده هرگز ویرایش نمی‌شود؛ `tests/test_migrations.py` هش‌ها را نگه می‌دارد.
 
@@ -139,7 +140,7 @@
 | `test_get_account`، `test_account_inquiry`، `test_account_status`، `test_transfer_limit`، `test_transfer_check`، `test_iban` | دیدن، وضعیت، سقف، انتقال، شبا |
 | `test_s2_client`، `test_s2_resilience`، `test_s2_sync`، `test_account_created_notification`، `test_outbox` | S2 و رخداد |
 | `test_idempotency`، `test_cleanup`، `test_migrations`، `test_contract_conformance` | تکرار امن، پاک‌سازی، مایگریشن، قرارداد |
-| `test_health`، `test_unexpected_errors`، `test_metrics`، `test_admission` | سلامت، خطای 500، متریک، سقف هم‌زمانی |
+| `test_creation_events`، `test_health`، `test_unexpected_errors`، `test_metrics`، `test_admission` | سلامت، خطای 500، متریک، سقف هم‌زمانی |
 | `test_attacks` | آزمون‌های حمله (جلسه ۱۲) |
 | `postgres/` | هم‌زمانی و دیتابیس روی PostgreSQL واقعی (Docker لازم) |
 

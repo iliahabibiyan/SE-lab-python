@@ -222,7 +222,7 @@ def set_transfer_limit(
     current_user: User = Depends(require_staff),  # only ADMIN or OFFICER
     db: Session = Depends(get_db),
 ):
-    """Staff set the highest amount of one transfer from an account of somebody else."""
+    """Staff set the daily transfer limit of an account of somebody else (S3 enforces it)."""
     account = visible_account(db, account_id, current_user)
     if account.user_id == current_user.id:
         raise ApiError(403, "FORBIDDEN", "You can not change the limit of your own account")
