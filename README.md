@@ -94,6 +94,8 @@ pytest -m "not postgres"                 # بقیه (روی SQLite موقت)
 | `ACCESS_TOKEN_MINUTES` / `REFRESH_TOKEN_DAYS` | 15 / 7 | عمر توکن‌ها |
 | `MAX_FAILED_LOGIN_ATTEMPTS` / `LOGIN_LOCK_MINUTES` | 5 / 15 | قفل ورود |
 | `MAX_ACCOUNTS_PER_USER` | 5 | حداکثر حساب **فعال** هر کاربر |
+| `MAX_PASSWORD_IN_FLIGHT` | 2 | درخواست‌های هم‌زمان ورود و ثبت‌نام (صف جدا) |
+| `TRUSTED_PROXIES` | خالی | پروکسی‌هایی که `X-Real-IP` آن‌ها پذیرفته می‌شود |
 | `IDEMPOTENCY_KEY_HOURS` | 24 | عمر کلیدهای `Idempotency-Key` |
 | `S2_RETRY_INTERVAL_SECONDS` | 5 | فاصله‌ی دور ارسال دوباره به S2 |
 | `BCRYPT_ROUNDS` | 12 | هزینه‌ی هش رمز |
@@ -108,14 +110,14 @@ pytest -m "not postgres"                 # بقیه (روی SQLite موقت)
 | `S1_PORT`، `FRONTEND_PORT`، `DB_HOST_PORT`، `RABBITMQ_PORT`، `RABBITMQ_UI_PORT` | 8081، 8080، 5432، 5672، 15672 | پورت‌های منتشرشده (فقط Compose) |
 
 ## مایگریشن دیتابیس
-مایگریشن‌ها در `alembic/versions` هستند (`0001` تا `0016`) و سرویس هنگام شروع `alembic upgrade head` را اجرا می‌کند.
+مایگریشن‌ها در `alembic/versions` هستند (`0001` تا `0017`) و سرویس هنگام شروع `alembic upgrade head` را اجرا می‌کند.
 ```bash
 alembic upgrade head
-alembic revision -m "add something" --rev-id 0017     # نسخه‌ی بعدی؛ upgrade() و downgrade() را بنویسید
+alembic revision -m "add something" --rev-id 0018     # نسخه‌ی بعدی؛ upgrade() و downgrade() را بنویسید
 alembic downgrade -1
 ```
 مایگریشن مرج‌شده هرگز ویرایش نمی‌شود. بعد از مرج، هش فایل جدید را به `FROZEN` در `tests/test_migrations.py` اضافه کنید:
-`python -c "import hashlib,pathlib; p=pathlib.Path('alembic/versions/0017_<name>.py'); print(hashlib.sha256(p.read_text(encoding='utf-8').replace('\r\n','\n').strip().encode()).hexdigest())"`
+`python -c "import hashlib,pathlib; p=pathlib.Path('alembic/versions/0018_<name>.py'); print(hashlib.sha256(p.read_text(encoding='utf-8').replace('\r\n','\n').strip().encode()).hexdigest())"`
 
 ## متریک و داشبورد (جلسه ۱۱)
 `GET /metrics` (روی پورت سرویس، نه از راه nginx) یک Histogram به نام `http_request_duration_seconds` با برچسب‌های `method`، `route` (الگوی مسیر، مثل `/api/v1/accounts/{account_id}`) و `status` می‌دهد؛ نرخ، خطا و زمان پاسخ از همین یکی به دست می‌آیند. Prometheus آن را هر ۵ ثانیه می‌خواند و Grafana داشبورد `docs/dashboards/s1-red-dashboard.json` را نشان می‌دهد. سرویس با یک Worker اجرا می‌شود؛ با چند Worker باید `PROMETHEUS_MULTIPROC_DIR` را روشن کرد. نتیجه‌ی اندازه‌گیری‌ها: [`docs/performance.md`](docs/performance.md).

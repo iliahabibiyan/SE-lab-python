@@ -20,6 +20,9 @@ After a timeout S1 does not know whether S2 got the call. S1 never undoes a chan
 - The relay sends the current state: the creation when S2 has not confirmed it, and the status when the account is not ACTIVE or the status changed. A row is removed only if the account did not change while it was being sent (`version`).
 - The relay starts only when `S2_BASE_URL` is set. Tests: `tests/test_s2_sync.py`.
 
+## The request does not wait for S2
+The account (or the new status) and its row in `s2_pending` are saved by one commit; the request then only wakes the relay and answers. What S2 refuses for good (`400`, `409`, `413`, `422`) is not repeated: the row keeps `failed_at` and `last_error`, the log has `s2_rejected` and the metric `s2_rejected_total` grows. A `404` on a status change makes the relay register the account first. This section replaces the older description of a call inside the request.
+
 ## Overload
 At most `MAX_IN_FLIGHT` requests are inside the service; a request that waits longer than `MAX_QUEUE_WAIT_SECONDS` gets `503` with `Retry-After: 1` ([performance.md](performance.md)).
 

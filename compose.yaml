@@ -14,6 +14,9 @@ x-s1-environment: &s1-environment
   BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
   MAX_ACCOUNTS_PER_USER: ${MAX_ACCOUNTS_PER_USER:-5}
   IDEMPOTENCY_KEY_HOURS: ${IDEMPOTENCY_KEY_HOURS:-24}
+  MAX_PASSWORD_IN_FLIGHT: ${MAX_PASSWORD_IN_FLIGHT:-2}
+  # the nginx of the frontend is in the network of Compose: it may say which address it forwards for (app/lockout.py)
+  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16,10.0.0.0/8}
   S2_BASE_URL: ${S2_BASE_URL-http://s2:8082}
   S1_TO_S2_SERVICE_TOKEN: ${S1_TO_S2_SERVICE_TOKEN:-local-stub-token}  # not a secret: for the S2 stub
   LEDGER_TIMEOUT_MS: ${LEDGER_TIMEOUT_MS:-1000}

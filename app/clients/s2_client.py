@@ -11,19 +11,27 @@ logger = logging.getLogger("labbank")
 
 MAX_ATTEMPTS = 3
 RETRY_STATUSES = {429, 502, 503, 504}  # a temporary problem of S2; every other 4xx means the request itself is wrong
+# S2 understood the request and refuses it: repeating it can not help. 401 and 403 are not here (a wrong token is
+# repaired in the settings), and 404 means that S2 does not know the account yet.
+PERMANENT_STATUSES = {400, 409, 413, 422}
 
 
 class S2Unavailable(Exception):
     """S2 did not answer in time, answered with an error, or its address is not configured."""
 
-    def __init__(self, message: str, timed_out: bool = False):
+    def __init__(self, message: str, timed_out: bool = False, status: int | None = None):
         super().__init__(message)
         self.timed_out = timed_out
+        self.status = status  # of the last answer; None when there was no answer
 
     @property
     def http_status(self) -> int:
         """The answer S1 gives when it must pass this failure on: 504 UPSTREAM_TIMEOUT or 503 SERVICE_UNAVAILABLE."""
         return 504 if self.timed_out else 503
+
+
+class S2Rejected(S2Unavailable):
+    """S2 refused the request for good (PERMANENT_STATUSES)."""
 
 
 class S2Client(Protocol):
@@ -75,6 +83,7 @@ class HttpS2Client:
         target = f"S2 {method} {path}"
         started = time.monotonic()
         result = "no attempt"
+        status = None
         attempt = 0
         while attempt < MAX_ATTEMPTS:
             time_left = self.total - (time.monotonic() - started)
@@ -82,11 +91,13 @@ class HttpS2Client:
                 break
             attempt += 1
             retry = True
+            status = None
             try:
                 response = httpx.request(
                     method, f"{self.base_url}{path}", json=body, headers=headers, timeout=min(self.timeout, time_left)
                 )
-                result = str(response.status_code)
+                status = response.status_code
+                result = str(status)
                 retry = response.status_code in RETRY_STATUSES
                 done = response.status_code in (200, 201, 204)
             except httpx.TimeoutException:
@@ -101,7 +112,9 @@ class HttpS2Client:
             if not retry or attempt == MAX_ATTEMPTS:
                 break
             _pause(random.uniform(0, 0.2 * 2 ** (attempt - 1)))
-        raise S2Unavailable(f"{target} failed after {attempt} attempt(s): {result}", timed_out=result == "timeout")
+        error_type = S2Rejected if status in PERMANENT_STATUSES else S2Unavailable
+        message = f"{target} failed after {attempt} attempt(s): {result}"
+        raise error_type(message, timed_out=result == "timeout", status=status)
 
     @staticmethod
     def _log(target: str, attempt: int, result: str, correlation_id: str | None) -> None:

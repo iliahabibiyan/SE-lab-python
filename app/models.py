@@ -6,7 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 from app.utils import new_id, utcnow
 
-DEFAULT_TRANSFER_LIMIT = 50_000_000  # Rial; the highest amount of one transfer, until staff change it
+DEFAULT_TRANSFER_LIMIT = 50_000_000  # Rial per day (S3 counts what is used), until staff change it
 
 
 class User(Base):
@@ -53,7 +53,7 @@ class IdempotencyKey(Base):
 
 
 class LoginAttempt(Base):
-    """Failed logins with a national code that has no user: counted and locked like those of a user (app/lockout.py)."""
+    """Failed attempts and locks, by a keyed hash of what is counted (app/lockout.py)."""
 
     __tablename__ = "login_attempts"
 
@@ -90,6 +90,8 @@ class S2Pending(Base):
     next_attempt_at: Mapped[datetime]  # UTC
     correlation_id: Mapped[str | None] = mapped_column(Text, default=None)
     claimed_until: Mapped[datetime | None] = mapped_column(default=None)  # somebody is sending it until then
+    failed_at: Mapped[datetime | None] = mapped_column(default=None)  # S2 refused it for good; not repeated
+    last_error: Mapped[str | None] = mapped_column(Text, default=None)
 
 
 class OutboxEvent(Base):
@@ -102,3 +104,4 @@ class OutboxEvent(Base):
     payload: Mapped[str] = mapped_column(Text)  # the whole envelope as JSON
     created_at: Mapped[datetime]
     published_at: Mapped[datetime | None] = mapped_column(default=None)  # empty while the event is waiting
+    claimed_until: Mapped[datetime | None] = mapped_column(default=None)  # the relay is publishing it

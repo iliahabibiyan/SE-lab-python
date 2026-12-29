@@ -11,8 +11,15 @@ from app import audit
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.errors import ApiError
+from app.events import add_event
 from app.idempotency import find_saved_answer, fingerprint_of, remember_answer
-from app.lockout import refuse_while_locked, register_failed_attempt
+from app.lockout import (
+    client_address,
+    login_keys,
+    refuse_while_locked,
+    register_failure,
+    registration_keys,
+)
 from app.models import User
 from app.permissions import (
     OFFICER,
@@ -40,12 +47,17 @@ from app.validators import is_valid_national_code, normalize_digits
 router = APIRouter(prefix="/api/v1/users", tags=["users"])
 logger = logging.getLogger("labbank")
 
-DUPLICATE_NATIONAL_CODE = "National code already exists"
+# does not say which value was taken: the answer must not tell who is a customer of the bank
+REGISTRATION_REFUSED = (
+    "The registration can not be completed. If you are already a customer, log in or ask your branch."
+)
+TOO_MANY_REGISTRATIONS = "Too many registrations were refused; try again later"
 
 
 @router.post("", response_model=UserResponse, status_code=201)
 def register_user(
     body: UserCreate,
+    request: Request,
     idempotency_key: str | None = Header(None, alias="Idempotency-Key", min_length=1, max_length=255),
     db: Session = Depends(get_db),
 ):
@@ -58,17 +70,25 @@ def register_user(
     if idempotency_key and (saved := find_saved_answer(db, scope, idempotency_key, fingerprint)):
         return saved
 
+    # somebody who registers one code after the other to learn which are taken is stopped after a few refusals
+    keys = registration_keys(client_address(request))
+    refuse_while_locked(db, keys, message=TOO_MANY_REGISTRATIONS)
+
     exists = db.scalar(select(User.id).where(User.national_code == body.national_code))
     if exists:
         # the first request with this key may have finished a moment ago: then its answer is the answer
         if idempotency_key and (saved := find_saved_answer(db, scope, idempotency_key, fingerprint)):
             return saved
-        raise ApiError(409, "CONFLICT", DUPLICATE_NATIONAL_CODE)
+        register_failure(db, keys, utcnow())
+        raise ApiError(409, "CONFLICT", REGISTRATION_REFUSED)
 
     user = User(**body.model_dump(exclude={"password"}), password_hash=hash_password(body.password))
     db.add(user)
     try:
         db.flush()  # the id of the user is created here
+        # the audit row and the event are saved by the same commit as the user
+        audit.record(db, user.id, "user_registered", user.id, "", "ACTIVE")
+        add_event(db, "UserRegistered", user.id, {"user_id": user.id, "status": "ACTIVE"}, request.state.correlation_id)
         if idempotency_key:
             answer = UserResponse.model_validate(user).model_dump(mode="json")
             remember_answer(db, scope, idempotency_key, fingerprint, 201, answer)
@@ -77,7 +97,7 @@ def register_user(
         db.rollback()
         if idempotency_key and (saved := find_saved_answer(db, scope, idempotency_key, fingerprint)):
             return saved
-        raise ApiError(409, "CONFLICT", DUPLICATE_NATIONAL_CODE) from None
+        raise ApiError(409, "CONFLICT", REGISTRATION_REFUSED) from None
     db.refresh(user)
     return user
 
@@ -165,9 +185,10 @@ def deactivate_own_profile(
         raise ApiError(409, "CONFLICT", "Bank staff can not deactivate their own profile")
 
     now = utcnow()
-    refuse_while_locked(current_user.locked_until, now)
+    keys = login_keys(current_user.national_code, client_address(request))  # the same count as at the login
+    refuse_while_locked(db, keys, now)
     if not verify_password(body.password, current_user.password_hash or ""):
-        register_failed_attempt(db, current_user, now)
+        register_failure(db, keys, now)
         raise ApiError(
             400,
             "VALIDATION_ERROR",
@@ -180,7 +201,6 @@ def deactivate_own_profile(
         raise ApiError(403, "FORBIDDEN", "Account is not active")
     user.status = "INACTIVE"
     user.token_version += 1
-    user.failed_login_attempts = 0
     audit.record(db, user.id, "user_status_changed", user.id, "ACTIVE", "INACTIVE", body.reason)
     db.commit()
     db.refresh(user)

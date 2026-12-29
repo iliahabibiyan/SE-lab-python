@@ -43,7 +43,7 @@ flowchart LR
 | # | جریان / جزء | دسته | تهدید | راهکار | محل در کد | آزمون |
 |---|---|---|---|---|---|---|
 | 1 | ۱، ۳ | Spoofing | توکن جعلی: `alg: none`، کلید یا الگوریتم دیگر، `iss`/`aud` غلط، منقضی | فقط HS256؛ `exp`، `sub`، `iss`، `aud` اجباری؛ پاسخ `401` یکسان | `app/tokens.py`، `app/dependencies.py` | `test_attacks.py::test_forged_and_expired_tokens_all_get_the_same_401` |
-| 2 | ۱ | Spoofing | حدس زدن رمز | قفل ۱۵ دقیقه بعد از ۵ خطا (`429`) | `app/lockout.py` | `test_attacks.py::test_guessing_a_password_locks_the_login` |
+| 2 | ۱ | Spoofing | حدس زدن رمز | قفل ۱۵ دقیقه: ۵ خطا برای (نشانی، کد) و ۵۰ برای کد | `app/lockout.py` | `test_attacks.py::test_guessing_a_password_locks_the_login`، `test_login_lockout.py::test_guessing_from_many_addresses_locks_the_code` |
 | 3 | ۱، ۳ | Information disclosure | خواندن یا تغییر حساب یا پروفایل دیگری با دانستن شناسه (BOLA) | بررسی مالکیت؛ `404` مثل شیء ناموجود | `app/routers/accounts.py` (`visible_account`)، `app/permissions.py` | `test_attacks.py::test_a_customer_can_not_touch_the_account_of_another_one` و `…_read_or_edit_the_profile_of_another_one` |
 | 4 | ۳ | Elevation of privilege | انتقال از حساب دیگری با توکن خودم | مبدأ باید مال صاحب توکن باشد | `app/routers/transfer_check.py` | `test_attacks.py::test_a_customer_can_not_pay_from_the_account_of_another_one` |
 | 5 | ۳ | Information disclosure | فهمیدن اینکه کدام شبا وجود دارد، بدون توکن | اول هویت، بعد حساب | `app/routers/transfer_check.py` | `test_attacks.py::test_without_a_token_nobody_learns_which_sheba_exists` |
@@ -53,7 +53,7 @@ flowchart LR
 | 9 | S1 | Repudiation | کارمند تغییر وضعیت یا سقف را انکار می‌کند | `audit_log` در همان تراکنش: چه کسی، کی، چرا | `app/audit.py` | `test_roles_and_audit.py::test_status_changes_keep_who_and_why` |
 | 10 | لاگ‌ها | Information disclosure | کد ملی، رمز یا توکن در لاگ (جستجوی کارمند کد ملی را در URL دارد) | لاگ خود سرویس فقط مسیر را می‌نویسد؛ Access Log uvicorn خاموش؛ لاگ nginx بدون Query؛ `hide_parameters` | `Dockerfile`، `frontend/nginx.conf`، `app/database.py` | `test_attacks.py::test_the_log_of_the_service_has_no_national_code_password_or_token` |
 | 11 | ۲، ۳ | Information disclosure | خطا ورودی یا ساختار داخلی را برمی‌گرداند | Problem Details بدون مقدار ورودی و Stack Trace | `app/errors.py` | `test_attacks.py::test_an_error_answer_does_not_repeat_the_input_or_show_the_inside` |
-| 12 | ۲ | Denial of service | بدنه‌ی بسیار بزرگ؛ سیل درخواست | سقف ۶۴ کیلوبایت (`413`)؛ حداکثر ۴ درخواست هم‌زمان (`503`) | `app/body_limit.py`، `app/admission.py` | `test_attacks.py::test_a_huge_body_is_refused_before_it_is_used`، `tests/test_admission.py` |
+| 12 | ۲ | Denial of service | بدنه‌ی بسیار بزرگ؛ سیل درخواست | سقف ۶۴ کیلوبایت (`413`)؛ حداکثر ۴ درخواست هم‌زمان و صف جدا برای ورود (`503`) | `app/body_limit.py`، `app/admission.py` | `test_attacks.py::test_a_huge_body_is_refused_before_it_is_used`، `tests/test_admission.py` |
 | 13 | ۱ | Information disclosure | اسکریپت تزریق‌شده توکن را از Storage می‌خواند | توکن فقط در حافظه‌ی React؛ CSP | `frontend/src/App.tsx`، `frontend/nginx.conf` | `frontend/src/App.test.tsx` |
 
 ## ۴. تصمیم‌ها
@@ -66,8 +66,8 @@ flowchart LR
 ## ۵. ریسک‌های پذیرفته‌شده
 
 - ارتباط داخل Compose رمزنگاری نشده و HSTS نداریم (روی HTTP بی‌اثر است).
-- **قفل ورود علیه دیگران:** هر کس با دانستن کد ملی می‌تواند ۱۵ دقیقه ورود صاحبش را ببندد. قفل را به حدس نامحدود رمز ترجیح دادیم.
-- ثبت‌نام با کد ملی تکراری `409` می‌دهد (ACC-FR-01)، پس وجود کد ملی از آن راه فهمیده می‌شود.
+- **قفل ورود علیه دیگران:** با یک نشانی ممکن نیست؛ کسی با ۱۰ نشانی یا بیشتر هنوز می‌تواند کدی را ۱۵ دقیقه قفل کند. پشت یک Gateway مشترک، شمارنده‌ی نشانی مشترک می‌شود.
+- ثبت‌نام تکراری `409` می‌دهد (ACC-FR-01)؛ پیام کلی است و بعد از ۱۰ بار از یک نشانی متوقف می‌شود، ولی وجود کد ملی کاملاً پنهان نیست.
 - خروج از فرانت توکن را باطل نمی‌کند (حداکثر ۱۵ دقیقه معتبر می‌ماند)؛ ابطال فقط با مسدود یا غیرفعال شدن کاربر است. چرخش `JWT_SECRET` نداریم.
 - `/metrics`، `/docs` و `/openapi.json` داخل شبکه و روی پورت ۸۰۸۱ بدون هویت‌اند؛ nginx آن‌ها را عبور نمی‌دهد.
 - محدودیت نرخ برای هر کاربر یا IP نداریم (جز قفل ورود و سقف درخواست هم‌زمان).
