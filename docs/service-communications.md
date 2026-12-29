@@ -60,7 +60,7 @@ flowchart LR
 | S1 و S2 | `S1_TO_S2_SERVICE_TOKEN` | احراز سرویس در دو تماس S1 به S2 (`Authorization: Bearer`)؛ مقدارش فقط در تنظیمات امن محیط. S2 بدون آن `401` می‌دهد |
 | پلتفرم `env/payment.env` | `ACCOUNT_URL`، `NEIGHBOR_BASE_URL` | `http://account:8081/api/v1` و `http://account:8081` ← S3 از همین‌ها S1 را صدا می‌زند |
 | پلتفرم `env/account.env` | `S2_BASE_URL`، `JWT_SECRET`، `SEED_DATA=1` | تنظیمات S1 روی Staging |
-| پلتفرم `versions.env` | `ACCOUNT_IMAGE` | نسخه‌ی مستقر؛ عقب‌تر از `main` (کد `main`: `0.12.0`) |
+| پلتفرم `versions.env` | `ACCOUNT_IMAGE` | نسخه‌ی مستقر؛ عقب‌تر از `main` (کد `main`: `0.12.1`) |
 
 ## ۶. ریسک‌های ارتباطی
 1. **تحویل به S2 «حداقل یک‌بار» است:** اطلاع ساخت و وضعیت حساب گم نمی‌شود، ولی ممکن است دیر برسد (وقتی S2 خاموش بوده، تا چند دقیقه) یا تکرار شود. در آن فاصله S2 حساب را نمی‌شناسد یا وضعیت قبلی را دارد.

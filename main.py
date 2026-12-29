@@ -46,7 +46,7 @@ MAX_PASSWORD_IN_FLIGHT = int(os.getenv("MAX_PASSWORD_IN_FLIGHT") or 2)
 MAX_PASSWORD_QUEUE_WAIT_SECONDS = float(os.getenv("MAX_PASSWORD_QUEUE_WAIT_SECONDS") or 10)
 check_limit_fits_the_pool(MAX_IN_FLIGHT + MAX_PASSWORD_IN_FLIGHT, POOL_SIZE + MAX_OVERFLOW)
 
-app = FastAPI(title="S1 - Customer & Account Management", version="0.12.0", redirect_slashes=False, lifespan=lifespan)
+app = FastAPI(title="S1 - Customer & Account Management", version="0.12.1", redirect_slashes=False, lifespan=lifespan)
 app.add_middleware(BodyLimitMiddleware)  # added first = innermost: its 413 has the correlation id and the CORS headers
 app.add_middleware(
     AdmissionControlMiddleware,
