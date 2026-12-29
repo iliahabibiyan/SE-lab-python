@@ -12,6 +12,10 @@ close. The default is 4: with 12 the service was slower at 600 requests per seco
 instead of a wait without end.
 
 /health, /ready and /metrics are not counted: an overloaded service must still be able to say that it is.
+
+The requests that check or hash a password (PASSWORD_REQUESTS) have their own, smaller limit and a longer queue.
+bcrypt is slow on purpose: with one common limit, a few logins at the same time took every place and the other
+requests (also transfer-check, which S3 needs for every transfer) got 503.
 """
 
 import asyncio
@@ -24,6 +28,13 @@ from app.errors import problem_response
 from app.metrics import REQUESTS_REJECTED
 
 EXEMPT_PATHS = {"/health", "/ready", "/metrics"}
+# the requests that run bcrypt: they wait in their own queue
+PASSWORD_REQUESTS = {
+    ("POST", "/api/v1/auth/login"),
+    ("POST", "/api/v1/users"),
+    ("POST", "/api/v1/users/me/deactivate"),
+    ("POST", "/api/v1/users/me/password"),
+}
 
 
 def check_limit_fits_the_pool(limit: int, pool_capacity: int) -> None:
@@ -34,30 +45,31 @@ def check_limit_fits_the_pool(limit: int, pool_capacity: int) -> None:
 
 
 class AdmissionControlMiddleware:
-    def __init__(self, app: ASGIApp, limit: int, max_wait: float) -> None:
+    def __init__(
+        self, app: ASGIApp, limit: int, max_wait: float, password_limit: int = 2, password_max_wait: float = 10.0
+    ) -> None:
         self.app = app
-        self.limit = limit
-        self.max_wait = max_wait
-        # One semaphore for each event loop. The service has one loop, so for it this is one limit for all requests.
-        # The tests make a new loop for every request (TestClient), and a semaphore that has waited in one loop cannot
-        # be used in another ("bound to a different event loop").
-        self.slots_of_loop: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = WeakKeyDictionary()
+        self.limits = {"general": (limit, max_wait), "password": (password_limit, password_max_wait)}
+        # One semaphore for each event loop and kind. The service has one loop, so for it these are the limits for all
+        # requests. The tests make a new loop for every request (TestClient), and a semaphore that has waited in one
+        # loop cannot be used in another ("bound to a different event loop").
+        self.slots_of_loop: WeakKeyDictionary[asyncio.AbstractEventLoop, dict] = WeakKeyDictionary()
 
-    def slots_for_this_loop(self) -> asyncio.Semaphore:
-        loop = asyncio.get_running_loop()
-        slots = self.slots_of_loop.get(loop)
-        if slots is None:
-            slots = self.slots_of_loop.setdefault(loop, asyncio.Semaphore(self.limit))
-        return slots
+    def slots_for_this_loop(self, kind: str) -> asyncio.Semaphore:
+        slots = self.slots_of_loop.setdefault(asyncio.get_running_loop(), {})
+        if kind not in slots:
+            slots[kind] = asyncio.Semaphore(self.limits[kind][0])
+        return slots[kind]
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["path"] in EXEMPT_PATHS:
             await self.app(scope, receive, send)
             return
 
-        slots = self.slots_for_this_loop()
+        kind = "password" if (scope["method"], scope["path"]) in PASSWORD_REQUESTS else "general"
+        slots = self.slots_for_this_loop(kind)
         try:
-            await asyncio.wait_for(slots.acquire(), self.max_wait)
+            await asyncio.wait_for(slots.acquire(), self.limits[kind][1])
         except TimeoutError:
             REQUESTS_REJECTED.inc()
             scope["metrics_route"] = "rejected"  # the router never saw this request: name it for the metrics

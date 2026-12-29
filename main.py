@@ -41,13 +41,21 @@ async def lifespan(app: FastAPI):
 # can carry (app/admission.py).
 MAX_IN_FLIGHT = int(os.getenv("MAX_IN_FLIGHT") or 4)  # measured: 4 is better than 6 and 12 (docs/performance.md)
 MAX_QUEUE_WAIT_SECONDS = float(os.getenv("MAX_QUEUE_WAIT_SECONDS") or 0.5)
-check_limit_fits_the_pool(MAX_IN_FLIGHT, POOL_SIZE + MAX_OVERFLOW)
+# login, registration and the like run bcrypt: their own places, so that they can not take those of the others
+MAX_PASSWORD_IN_FLIGHT = int(os.getenv("MAX_PASSWORD_IN_FLIGHT") or 2)
+MAX_PASSWORD_QUEUE_WAIT_SECONDS = float(os.getenv("MAX_PASSWORD_QUEUE_WAIT_SECONDS") or 10)
+check_limit_fits_the_pool(MAX_IN_FLIGHT + MAX_PASSWORD_IN_FLIGHT, POOL_SIZE + MAX_OVERFLOW)
 
 app = FastAPI(title="S1 - Customer & Account Management", version="0.12.0", redirect_slashes=False, lifespan=lifespan)
 app.add_middleware(BodyLimitMiddleware)  # added first = innermost: its 413 has the correlation id and the CORS headers
-app.middleware("http")(correlation_middleware)
-# inside CORS, so that a 503 carries the CORS headers too
-app.add_middleware(AdmissionControlMiddleware, limit=MAX_IN_FLIGHT, max_wait=MAX_QUEUE_WAIT_SECONDS)
+app.add_middleware(
+    AdmissionControlMiddleware,
+    limit=MAX_IN_FLIGHT,
+    max_wait=MAX_QUEUE_WAIT_SECONDS,
+    password_limit=MAX_PASSWORD_IN_FLIGHT,
+    password_max_wait=MAX_PASSWORD_QUEUE_WAIT_SECONDS,
+)
+app.middleware("http")(correlation_middleware)  # outside admission: its 503 has a correlation id and is logged
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")],

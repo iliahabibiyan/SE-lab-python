@@ -119,3 +119,36 @@ def test_a_new_event_loop_gets_its_own_places():
 
     assert asyncio.run(two_slow_requests()) == [200, 503]
     assert asyncio.run(two_slow_requests()) == [200, 503]
+
+
+def test_logins_do_not_take_the_places_of_the_other_requests():
+    async def scenario():
+        release = asyncio.Event()
+        started: list[str] = []
+
+        async def app(scope, receive, send):
+            started.append(scope["path"])
+            if scope["path"] == "/api/v1/auth/login":
+                await release.wait()  # a slow password check
+
+        limited = AdmissionControlMiddleware(app, limit=1, max_wait=0.05, password_limit=1, password_max_wait=5)
+
+        def request(method, path):
+            return limited({"type": "http", "method": method, "path": path, "headers": []}, None, None)
+
+        logins = [asyncio.create_task(request("POST", "/api/v1/auth/login")) for _ in range(3)]
+        await asyncio.sleep(0.1)  # longer than the wait of the other requests: the logins are still queued
+        await request("GET", "/api/v1/accounts")  # answered at once, although every login place is taken
+        assert started == ["/api/v1/auth/login", "/api/v1/accounts"]
+        release.set()
+        await asyncio.gather(*logins)
+        assert started.count("/api/v1/auth/login") == 3  # they waited and none was refused
+
+    asyncio.run(scenario())
+
+
+def test_a_refused_request_has_a_correlation_id_and_a_long_one_is_replaced(client):
+    response = client.get("/api/v1/auth/me", headers={"X-Correlation-ID": "x" * 65})
+
+    assert response.json()["correlation_id"] == response.headers["X-Correlation-ID"]
+    assert len(response.headers["X-Correlation-ID"]) <= 64
