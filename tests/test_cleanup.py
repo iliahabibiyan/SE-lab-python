@@ -31,6 +31,6 @@ def test_old_idempotency_keys_are_removed_and_new_ones_stay(client):
 
 def test_old_login_attempts_are_removed(client):
     login(client)  # nobody has this code yet
-    assert count(LoginAttempt) == 1
-    assert purge_old_rows(SessionLocal, now=utcnow() + timedelta(hours=25)) == (0, 1)
+    assert count(LoginAttempt) == 2  # the pair (address, code) and the code alone
+    assert purge_old_rows(SessionLocal, now=utcnow() + timedelta(hours=25)) == (0, 2)
     assert count(LoginAttempt) == 0

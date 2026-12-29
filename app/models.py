@@ -53,7 +53,7 @@ class IdempotencyKey(Base):
 
 
 class LoginAttempt(Base):
-    """Failed logins with a national code that has no user: counted and locked like those of a user (app/lockout.py)."""
+    """Failed attempts and locks, by a keyed hash of what is counted (app/lockout.py)."""
 
     __tablename__ = "login_attempts"
 

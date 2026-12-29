@@ -6,13 +6,7 @@ from app.auth_schemas import LoginRequest, RefreshRequest, TokenResponse
 from app.database import get_db
 from app.dependencies import get_current_user, user_of_token
 from app.errors import ApiError
-from app.idempotency import fingerprint_of
-from app.lockout import (
-    refuse_while_locked,
-    register_failed_attempt,
-    register_unknown_attempt,
-    unknown_locked_until,
-)
+from app.lockout import client_address, forget_failures, login_keys, refuse_while_locked, register_failure
 from app.models import User
 from app.schemas import UserResponse
 from app.security import hash_password, verify_password
@@ -38,30 +32,23 @@ def build_tokens(user: User) -> TokenResponse:
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(body: LoginRequest, db: Session = Depends(get_db)):
+def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
     """US2: log in with national code + password and get a JWT access token (only ACTIVE users)."""
-    user = db.scalar(select(User).where(User.national_code == body.national_code))
+    # 1) temporarily locked after too many wrong passwords (app/lockout.py; the same for a code without a user)
     now = utcnow()
-
-    # 1) temporarily locked after too many wrong passwords (also for a code without a user: no hint who exists)
-    code_hash = fingerprint_of({"national_code": body.national_code})
-    refuse_while_locked(user.locked_until if user else unknown_locked_until(db, code_hash), now)
+    keys = login_keys(body.national_code, client_address(request))
+    refuse_while_locked(db, keys, now)
 
     # 2) check the password
+    user = db.scalar(select(User).where(User.national_code == body.national_code))
     stored_hash = user.password_hash if user else None
     password_ok = verify_password(body.password, stored_hash or DUMMY_HASH)
     if user is None or stored_hash is None or not password_ok:
-        if user is not None:
-            register_failed_attempt(db, user, now)
-        else:
-            register_unknown_attempt(db, code_hash, now)
+        register_failure(db, keys, now)
         raise ApiError(401, "UNAUTHORIZED", INVALID_CREDENTIALS)
 
-    # 3) correct password: reset the counter
-    if user.failed_login_attempts or user.locked_until:
-        user.failed_login_attempts = 0
-        user.locked_until = None
-        db.commit()
+    # 3) correct password: forget the failures of this address
+    forget_failures(db, keys)
 
     # 4) only ACTIVE users get a token
     if user.status != "ACTIVE":

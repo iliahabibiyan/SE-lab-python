@@ -104,7 +104,9 @@ paths:
       tags: [users]
       operationId: registerUser
       summary: Register a new user
-      description: The status of a new user is ACTIVE and the role is USER. The national code must be unique.
+      description: |
+        The status of a new user is ACTIVE and the role is USER. The national code must be unique; the 409 answer does
+        not say which value was taken. After a few refused registrations from one address: 429 for a while.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -132,6 +134,8 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/LoginLocked'
     get:
       tags: [users]
       operationId: listUsers
