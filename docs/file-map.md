@@ -25,7 +25,9 @@
 | پاسخ 503 زیر بار | `app/admission.py` |
 | سقف حجم درخواست (413) | `app/body_limit.py` |
 | لاگ و Correlation ID | `app/middleware.py` |
-| Audit | `app/audit.py` |
+| Audit | `app/audit.py`؛ خواندنش: `app/routers/audit_log.py` |
+| خروج، تمدید توکن | `app/routers/auth.py` |
+| تغییر رمز | `change_own_password` در `app/routers/users.py` |
 | مقدار پیش‌فرض سقف انتقال، ستون‌های جدول‌ها | `app/models.py` |
 | کاربرهای دمو | `app/seed.py` |
 | سرآیندهای امنیتی فرانت | `frontend/nginx.conf` |
@@ -58,6 +60,7 @@
 |---|---|
 | `__init__.py` و `clients/__init__.py` و `routers/__init__.py` | پوشه را Package پایتون می‌کنند |
 | `admission.py` | حداکثر ۴ درخواست هم‌زمان؛ بقیه منتظر یا `503` |
+| `routers/audit_log.py` | خواندن Audit برای ADMIN |
 | `audit.py` | ثبت «چه کسی، چه چیزی، چرا» در همان تراکنش |
 | `auth_schemas.py` | ورودی و خروجی ورود و تمدید |
 | `body_limit.py` | `413` برای بدنه‌ی بزرگ |
@@ -102,6 +105,7 @@
 | `0013` | سه نقش، تنها یک ADMIN، `audit_log` |
 | `0014` | `login_attempts` |
 | `0015`، `0016` | `s2_pending`؛ یک فرستنده برای هر حساب |
+| `0018` | چرخش Refresh Token؛ موبایل یکتا |
 | `0017` | ردشده‌ها در `s2_pending`؛ `claimed_until` در `outbox` |
 
 فایل مرج‌شده هرگز ویرایش نمی‌شود؛ `tests/test_migrations.py` هش‌ها را نگه می‌دارد.
@@ -125,7 +129,7 @@
 | `src/test/setup.ts` | آماده‌سازی تست‌ها |
 | `*.test.ts(x)` | تست همان فایل هم‌نام |
 
-کامپوننت‌ها (`src/components/`): `LoginForm`، `RegisterForm`، `ProfileView`، `DeactivateProfile`، `OpenAccountForm`، `AccountList`، `AccountRows`، `AccountDetails`، `OwnAccountStatus`، `ShebaSearch`، `StaffConsole` (جستجوی کارمند)، `UserPanel` (کاربر پیداشده)، `AdminUserTools` (نقش و تماس)، `AccountAdminRow` (وضعیت و سقف)، `SessionWatch` (هشدار پایان نشست)، `ServiceStatus`، `StatusBadge`، `ProblemNotice`، `Field`.
+کامپوننت‌ها (`src/components/`): `LoginForm`، `RegisterForm`، `ProfileView`، `DeactivateProfile`، `ChangePassword`، `OpenAccountForm`، `AccountList`، `AccountRows`، `AccountDetails`، `OwnAccountStatus`، `ShebaSearch`، `StaffConsole` (جستجوی کارمند)، `UserPanel` (کاربر پیداشده)، `AdminUserTools` (نقش و تماس)، `AccountAdminRow` (وضعیت و سقف)، `SessionWatch` (هشدار پایان نشست)، `ServiceStatus`، `StatusBadge`، `ProblemNotice`، `Field`.
 
 ## `tests/`
 
@@ -135,7 +139,7 @@
 | `test_register_user`، `test_validators`، `test_normalization`، `test_security` | ثبت‌نام، قواعد، نرمال‌سازی، هش |
 | `test_login`، `test_login_lockout`، `test_refresh_token`، `test_tokens`، `test_token_contract`، `test_token_revocation`، `test_auth_dependency` | ورود، قفل، توکن و ابطال |
 | `test_get_user`، `test_search_users`، `test_update_user`، `test_user_update_schema`، `test_users_integration`، `test_staff_view_users`، `test_access_control` | پروفایل، جستجو، دسترسی |
-| `test_user_status`، `test_deactivate`، `test_roles_and_audit` | وضعیت کاربر، غیرفعال‌سازی، نقش و Audit |
+| `test_user_status`، `test_deactivate`، `test_roles_and_audit`، `test_account_security` | وضعیت کاربر، غیرفعال‌سازی، نقش و Audit |
 | `test_create_account`، `test_account_type`، `test_accounts_schema`، `test_account_limit`، `test_account_cap` | افتتاح، نوع، جدول، سقف ۵ |
 | `test_get_account`، `test_account_inquiry`، `test_account_status`، `test_transfer_limit`، `test_transfer_check`، `test_iban` | دیدن، وضعیت، سقف، انتقال، شبا |
 | `test_s2_client`، `test_s2_resilience`، `test_s2_sync`، `test_account_created_notification`، `test_outbox` | S2 و رخداد |

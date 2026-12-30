@@ -27,6 +27,8 @@ S1 در پروژه‌ی LabBank **مرجع رسمی مشتریان و حساب�
 | غیرفعال کردن پروفایل خودم | `POST /api/v1/users/me/deactivate` | ❌ | ✅ (با رمز) | ❌ | ❌ |
 | تغییر وضعیت کاربر | `PATCH /api/v1/users/{id}/status` | ❌ | ❌ | مشتریان | همه جز خودش |
 | تغییر نقش | `PATCH /api/v1/users/{id}/role` | ❌ | ❌ | ❌ | همه جز خودش |
+| خروج / تغییر رمز خود | `POST /api/v1/auth/logout`، `/users/me/password` | ❌ | ✅ | ✅ | ✅ |
+| خواندن Audit | `GET /api/v1/audit-log` | ❌ | ❌ | ❌ | ✅ |
 | افتتاح حساب | `POST /api/v1/accounts` | ❌ | برای خودش | خودش و مشتریان | همه |
 | دیدن و جستجوی حساب | `GET /api/v1/accounts`، `/accounts/{id}` | ❌ | حساب خودش | خودش و مشتریان | همه |
 | تغییر وضعیت حساب | `PATCH /api/v1/accounts/{id}/status` | ❌ | حساب خودش، فقط `ACTIVE`/`INACTIVE` | مشتریان | همه |

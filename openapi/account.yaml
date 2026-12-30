@@ -126,7 +126,9 @@ paths:
       summary: Register a new user
       description: |
         The status of a new user is ACTIVE and the role is USER. The national code must be unique; the 409 answer does
-        not say which value was taken. After a few refused registrations from one address: 429 for a while.
+        not say which value was taken. A phone number belongs to one customer. The password needs a letter and a digit
+        (8 characters or more), and the customer must be at least 18. After a few refused registrations from one
+        address: 429 for a while.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
