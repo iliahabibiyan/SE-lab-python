@@ -76,6 +76,24 @@ export async function deactivateProfile(token: string, password: string): Promis
   }
 }
 
+export type PasswordResult = { kind: "ok" } | Exclude<UserResult, { kind: "ok" }>;
+
+// A wrong current password is "refused" (400). After "ok" the token does not work any more.
+export async function changePassword(token: string, currentPassword: string, newPassword: string): Promise<PasswordResult> {
+  try {
+    const { error, response } = await api.POST("/users/me/password", {
+      body: { current_password: currentPassword, new_password: newPassword },
+      headers: authHeaders(token),
+    });
+    if (response.ok) {
+      return { kind: "ok" };
+    }
+    return toUserResult(undefined, error, response.status) as PasswordResult;
+  } catch {
+    return { kind: "unknown", reason: "No answer from the server" };
+  }
+}
+
 function toUserResult(data: User | undefined, error: unknown, status: number): UserResult {
   if (data) {
     return { kind: "ok", user: data };

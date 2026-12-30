@@ -36,3 +36,12 @@ export async function fetchMe(token: string): Promise<MeResult> {
     return { kind: "unreachable" };
   }
 }
+
+// Ends the session on the server too. The page forgets the token in any case.
+export async function logout(token: string): Promise<void> {
+  try {
+    await api.POST("/auth/logout", { headers: authHeaders(token) });
+  } catch {
+    // no answer: the token runs out by itself after a few minutes
+  }
+}
