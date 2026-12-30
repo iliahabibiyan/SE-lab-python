@@ -27,7 +27,7 @@ def test_the_access_token_has_the_shape_the_contract_describes():
 
 def test_the_refresh_token_has_the_same_shape_with_its_own_type_and_lifetime():
     claims = claims_of(create_refresh_token(new_id()))
-    assert set(claims) == {"iss", "aud", "sub", "type", "ver", "iat", "exp"}
+    assert set(claims) == {"iss", "aud", "sub", "type", "ver", "iat", "exp", "jti"}  # jti: it works only once
     assert claims["type"] == "refresh"
     assert claims["exp"] - claims["iat"] == REFRESH_TOKEN_DAYS * 24 * 3600
 

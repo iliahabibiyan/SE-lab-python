@@ -29,3 +29,16 @@ def record(
             reason=reason,
         )
     )
+
+
+def masked(fields: dict) -> dict:
+    """Contact details as they are kept in the log: enough to recognise a change, not the whole value."""
+
+    def hide(name: str, value: str) -> str:
+        if name == "phone_number":
+            return value[:4] + "*" * 5 + value[-2:]
+        if name == "postal_code":
+            return value[:2] + "*" * 8
+        return "***"  # an address says where somebody lives
+
+    return {name: hide(name, value) for name, value in fields.items()}

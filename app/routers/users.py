@@ -2,7 +2,7 @@ import json
 import logging
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -33,6 +33,7 @@ from app.permissions import (
 )
 from app.schemas import (
     DeactivateRequest,
+    PasswordChange,
     UserCreate,
     UserListResponse,
     UserResponse,
@@ -52,6 +53,7 @@ REGISTRATION_REFUSED = (
     "The registration can not be completed. If you are already a customer, log in or ask your branch."
 )
 TOO_MANY_REGISTRATIONS = "Too many registrations were refused; try again later"
+PHONE_NOT_USABLE = "This phone number can not be used"
 
 
 @router.post("", response_model=UserResponse, status_code=201)
@@ -74,7 +76,9 @@ def register_user(
     keys = registration_keys(client_address(request))
     refuse_while_locked(db, keys, message=TOO_MANY_REGISTRATIONS)
 
-    exists = db.scalar(select(User.id).where(User.national_code == body.national_code))
+    # a national code and a phone number belong to one customer each
+    taken = or_(User.national_code == body.national_code, User.phone_number == body.phone_number)
+    exists = db.scalar(select(User.id).where(taken).limit(1))
     if exists:
         # the first request with this key may have finished a moment ago: then its answer is the answer
         if idempotency_key and (saved := find_saved_answer(db, scope, idempotency_key, fingerprint)):
@@ -227,7 +231,7 @@ def update_user(
     key = str(user_id)
     ensure_can_view_user(current_user, key)  # a customer: 404 for everybody else
 
-    user = db.get(User, key)
+    user = db.get(User, key, with_for_update=True, populate_existing=True)  # two edits wait for each other
     if user is None or not can_see_user(current_user, user):
         raise ApiError(404, "NOT_FOUND", USER_NOT_FOUND)
     ensure_can_edit_user(current_user, key)  # an officer sees a customer but may not edit him: 403
@@ -235,6 +239,10 @@ def update_user(
     new = body.model_dump()
     old = {name: getattr(user, name) for name in new}
     changed = [name for name in new if old[name] != new[name]]
+    if "phone_number" in changed:
+        other = select(User.id).where(User.phone_number == new["phone_number"], User.id != key).limit(1)
+        if db.scalar(other):
+            raise ApiError(409, "CONFLICT", PHONE_NOT_USABLE)
     if changed:
         for name in changed:
             setattr(user, name, new[name])
@@ -243,12 +251,49 @@ def update_user(
             current_user.id,
             "contact_updated",
             key,
-            json.dumps({name: old[name] for name in changed}),
-            json.dumps({name: new[name] for name in changed}),
+            json.dumps(audit.masked({name: old[name] for name in changed})),
+            json.dumps(audit.masked({name: new[name] for name in changed})),
         )
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # somebody took the number at the same moment
+        db.rollback()
+        raise ApiError(409, "CONFLICT", PHONE_NOT_USABLE) from None
     db.refresh(user)
     return user
+
+
+@router.post("/me/password", status_code=204)
+def change_own_password(
+    body: PasswordChange,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Change the own password. Every session ends, also the one that asks: log in again with the new password.
+
+    A wrong current password is 400 (the session itself is fine) and counts for the login lock.
+    """
+    now = utcnow()
+    keys = login_keys(current_user.national_code, client_address(request))
+    refuse_while_locked(db, keys, now)
+
+    def refuse(field: str, message: str) -> ApiError:
+        errors = [{"field": field, "message": message}]
+        return ApiError(400, "VALIDATION_ERROR", "Invalid or incomplete input", extra={"errors": errors})
+
+    if not verify_password(body.current_password, current_user.password_hash or ""):
+        register_failure(db, keys, now)
+        raise refuse("current_password", "Password is wrong")
+    if body.new_password == body.current_password:
+        raise refuse("new_password", "The new password must be different")
+
+    user = db.get(User, current_user.id, with_for_update=True, populate_existing=True)
+    user.password_hash = hash_password(body.new_password)
+    user.token_version += 1
+    audit.record(db, user.id, "password_changed", user.id, "", "")  # never the passwords
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.patch("/{user_id}/status", response_model=UserResponse)

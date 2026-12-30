@@ -25,6 +25,7 @@ def client():
         conn.execute(text("DELETE FROM audit_log"))
         conn.execute(text("DELETE FROM login_attempts"))
         conn.execute(text("DELETE FROM s2_pending"))
+        conn.execute(text("DELETE FROM used_refresh_tokens"))
         conn.execute(text("DELETE FROM accounts"))  # accounts point to users: delete them first
         conn.execute(text("DELETE FROM users"))
 

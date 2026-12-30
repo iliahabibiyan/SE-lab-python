@@ -1,4 +1,5 @@
-from datetime import date
+import os
+from datetime import date, datetime, timezone
 from typing import Literal
 from uuid import UUID
 
@@ -12,7 +13,10 @@ from app.validators import (
     normalize_digits,
     normalize_phone,
     normalize_text,
+    password_problem,
 )
+
+MIN_CUSTOMER_AGE = int(os.getenv("MIN_CUSTOMER_AGE") or 18)
 
 
 class UserCreate(BaseModel):
@@ -69,16 +73,19 @@ class UserCreate(BaseModel):
     @field_validator("password")
     @classmethod
     def check_password(cls, v: str) -> str:
-        # bcrypt only uses the first 72 bytes (a Persian letter is 2 bytes)
-        if len(v.encode("utf-8")) > 72:
-            raise ValueError("Password must not be longer than 72 bytes")
+        problem = password_problem(v)
+        if problem:
+            raise ValueError(problem)
         return v
 
     @field_validator("birth_date")
     @classmethod
     def check_birth_date(cls, v: date) -> date:
-        if v > date.today():
+        today = date.today()
+        if v > today:
             raise ValueError("Birth date can not be in the future")
+        if today.year - v.year - ((today.month, today.day) < (v.month, v.day)) < MIN_CUSTOMER_AGE:
+            raise ValueError(f"The customer must be at least {MIN_CUSTOMER_AGE} years old")
         return v
 
 
@@ -256,3 +263,43 @@ class DestinationAccountInfo(BaseModel):
 class TransferCheckResult(BaseModel):
     source: SourceAccountInfo
     destination: DestinationAccountInfo
+
+
+class PasswordChange(BaseModel):
+    """Request body of POST /api/v1/users/me/password."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str
+    new_password: str = Field(min_length=8)
+
+    @field_validator("new_password")
+    @classmethod
+    def check_password(cls, v: str) -> str:
+        problem = password_problem(v)
+        if problem:
+            raise ValueError(problem)
+        return v
+
+
+class AuditEntryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    created_at: datetime
+    actor_id: str
+    action: str
+    target_id: str
+    old_value: str
+    new_value: str
+    reason: str | None = None
+
+    @field_validator("created_at")
+    @classmethod
+    def in_utc(cls, v: datetime) -> datetime:
+        return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
+
+
+class AuditListResponse(BaseModel):
+    items: list[AuditEntryResponse]
+    next_cursor: str | None = None

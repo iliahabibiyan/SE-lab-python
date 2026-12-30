@@ -52,6 +52,15 @@ class IdempotencyKey(Base):
     created_at: Mapped[datetime | None] = mapped_column(default=utcnow)  # UTC; old keys are removed (app/cleanup.py)
 
 
+class UsedRefreshToken(Base):
+    """A refresh token that was already exchanged (rotation). Removed when it has expired."""
+
+    __tablename__ = "used_refresh_tokens"
+
+    jti: Mapped[str] = mapped_column(String(36), primary_key=True)
+    expires_at: Mapped[datetime]  # UTC
+
+
 class LoginAttempt(Base):
     """Failed attempts and locks, by a keyed hash of what is counted (app/lockout.py)."""
 

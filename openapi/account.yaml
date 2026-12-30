@@ -23,6 +23,8 @@ tags:
     description: Customers (registration, profile, status)
   - name: accounts
     description: Bank accounts (loop endpoint for S2, transfer check for S3)
+  - name: audit
+    description: Who changed what (for the ADMIN)
 paths:
   /auth/login:
     post:
@@ -60,6 +62,8 @@ paths:
       tags: [auth]
       operationId: refreshToken
       summary: Exchange a refresh token for a new pair of tokens
+      description: |
+        A refresh token works once. A second use ends every session of the user (401).
       requestBody:
         required: true
         content:
@@ -77,6 +81,22 @@ paths:
                 $ref: '#/components/schemas/TokenResponse'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: End the session
+      description: |
+        The tokens of the user, on every device, stop working at once.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Logged out.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -231,6 +251,35 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /users/me/password:
+    post:
+      tags: [users]
+      operationId: changeOwnPassword
+      summary: Change the own password
+      description: |
+        Every session ends. A wrong current password is 400 and counts for the login lock.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+            example:
+              current_password: Str0ng-pass1
+              new_password: An0ther-pass2
+      responses:
+        '204':
+          description: The password was changed.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/LoginLocked'
   /users/me/deactivate:
     post:
       tags: [users]
@@ -581,6 +630,48 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /audit-log:
+    get:
+      tags: [audit]
+      operationId: listAuditLog
+      summary: Who changed what, and why
+      description: |
+        Only the ADMIN. Newest first. Contact details are masked.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: target_id
+          in: query
+          description: The user or the account that was changed.
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: cursor
+          in: query
+          description: The next_cursor of the page before.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: One page of the log.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditList'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 components:
   securitySchemes:
     bearerAuth:
@@ -943,6 +1034,51 @@ components:
         role:
           type: string
           enum: [USER, OFFICER]
+    PasswordChange:
+      type: object
+      required: [current_password, new_password]
+      additionalProperties: false
+      properties:
+        current_password:
+          type: string
+        new_password:
+          type: string
+          minLength: 8
+          description: At least one letter and one digit; at most 72 bytes.
+    AuditEntry:
+      type: object
+      required: [id, created_at, actor_id, action, target_id, old_value, new_value]
+      properties:
+        id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        actor_id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        target_id:
+          type: string
+          format: uuid
+        old_value:
+          type: string
+        new_value:
+          type: string
+        reason:
+          type: [string, 'null']
+    AuditList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+        next_cursor:
+          type: [string, 'null']
     UserList:
       type: object
       required: [items, next_cursor]

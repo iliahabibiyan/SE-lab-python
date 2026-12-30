@@ -126,5 +126,5 @@ def test_a_contact_change_keeps_only_the_changed_fields(client):
 
     (row,) = audit_rows()
     assert row[:3] == ("contact_updated", me["id"], me["id"])
-    assert json.loads(row[3]) == {"phone_number": me["phone_number"]}
-    assert json.loads(row[4]) == {"phone_number": "09129998877"}
+    assert json.loads(row[3]) == {"phone_number": "0912*****89"}  # masked (me: 09123456789)
+    assert json.loads(row[4]) == {"phone_number": "0912*****77"}

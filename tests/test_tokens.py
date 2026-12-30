@@ -52,7 +52,7 @@ def test_garbage_is_rejected():
 
 
 def test_empty_and_short_secrets_are_refused(monkeypatch):
-    for bad_secret in ("", "short"):
+    for bad_secret in ("", "short", "x" * 31):
         monkeypatch.setenv("JWT_SECRET", bad_secret)
         with pytest.raises(RuntimeError):
             get_secret()
