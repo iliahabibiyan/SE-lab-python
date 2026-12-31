@@ -4,6 +4,10 @@ from pathlib import Path
 
 os.environ["DATABASE_URL"] = "sqlite:///" + (Path(tempfile.mkdtemp()) / "test.db").as_posix()
 os.environ["BCRYPT_ROUNDS"] = "4"
+# the tests send many requests at the same moment; on a slow machine they must wait for their turn, not get 503.
+# (The limit and the 503 have their own tests in test_admission.py, with their own values.)
+os.environ["MAX_QUEUE_WAIT_SECONDS"] = "60"
+os.environ["MAX_PASSWORD_QUEUE_WAIT_SECONDS"] = "60"
 os.environ["JWT_SECRET"] = "test-secret-key-only-for-unit-tests-123456"
 os.environ.pop("S2_BASE_URL", None)  # a relay to a real S2 must never start in the tests
 
