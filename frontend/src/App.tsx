@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { fetchMe } from "./api/auth";
+import { fetchMe, logout } from "./api/auth";
 import type { User } from "./api/auth";
 import { tokenUserId } from "./api/session";
 import { AccountList } from "./components/AccountList";
@@ -20,6 +20,7 @@ type Tab = "accounts" | "profile" | "staff";
 const STAFF_ROLES: string[] = ["ADMIN", "OFFICER"];
 const SESSION_ENDED = "Your session has ended. Please log in again.";
 const DEACTIVATED = "Your profile is inactive now. Ask the bank to activate it again.";
+const PASSWORD_CHANGED = "Your password was changed. Log in with the new one.";
 
 export default function App() {
   const [token, setToken] = useState<string | null>(null); // only in memory, never in the storage of the browser
@@ -73,9 +74,15 @@ export default function App() {
     setTab("accounts");
     setNotice(message);
   }, []);
-  const logOut = useCallback(() => endSession(null), [endSession]);
+  const logOut = useCallback(() => {
+    if (token) {
+      void logout(token); // ends the session on the server; the page does not wait for the answer
+    }
+    endSession(null);
+  }, [token, endSession]);
   const sessionExpired = useCallback(() => endSession(SESSION_ENDED), [endSession]);
   const deactivated = useCallback(() => endSession(DEACTIVATED), [endSession]);
+  const passwordChanged = useCallback(() => endSession(PASSWORD_CHANGED), [endSession]);
 
   return (
     <div className="app">
@@ -164,7 +171,13 @@ export default function App() {
             )}
             {me && tab === "accounts" && <ShebaSearch token={token} onSessionExpired={sessionExpired} />}
             {me && tab === "profile" && (
-              <ProfileView token={token} userId={me.id} onSessionExpired={sessionExpired} onDeactivated={deactivated} />
+              <ProfileView
+                token={token}
+                userId={me.id}
+                onSessionExpired={sessionExpired}
+                onDeactivated={deactivated}
+                onPasswordChanged={passwordChanged}
+              />
             )}
             {me && tab === "staff" && (
               <Suspense fallback={<p>Loading...</p>}>

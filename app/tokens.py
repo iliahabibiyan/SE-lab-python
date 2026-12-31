@@ -3,17 +3,20 @@ from datetime import datetime, timedelta, timezone
 
 import jwt
 
+from app.utils import new_id
+
 ALGORITHM = "HS256"  # the only algorithm that is accepted: "none" and every other one are refused
 ISSUER = "labbank-s1"  # who made the token
 AUDIENCE = "labbank"  # for whom it was made
 ACCESS_TOKEN_MINUTES = int(os.getenv("ACCESS_TOKEN_MINUTES", "15"))
 REFRESH_TOKEN_DAYS = int(os.getenv("REFRESH_TOKEN_DAYS", "7"))
+MIN_SECRET_LENGTH = 32  # HS256 needs a key at least as long as its output (RFC 7518)
 
 
 def get_secret() -> str:
     secret = os.getenv("JWT_SECRET", "")
-    if len(secret) < 16:
-        raise RuntimeError("JWT_SECRET is not set (it must have at least 16 characters)")
+    if len(secret) < MIN_SECRET_LENGTH:
+        raise RuntimeError(f"JWT_SECRET is not set (it must have at least {MIN_SECRET_LENGTH} characters)")
     return secret
 
 
@@ -29,6 +32,8 @@ def _create_token(user_id: str, token_type: str, lifetime: timedelta, token_vers
         "iat": now,
         "exp": now + lifetime,
     }
+    if token_type == "refresh":
+        payload["jti"] = new_id()  # its own id: a refresh token works only once
     return jwt.encode(payload, get_secret(), algorithm=ALGORITHM)
 
 
@@ -48,7 +53,7 @@ def decode_token(token: str, token_type: str = "access") -> dict:
         algorithms=[ALGORITHM],
         issuer=ISSUER,
         audience=AUDIENCE,
-        options={"require": ["exp", "sub", "iss", "aud"]},
+        options={"require": ["exp", "sub", "iss", "aud", *(["jti"] if token_type == "refresh" else [])]},
     )
     if payload.get("type") != token_type:
         raise jwt.InvalidTokenError("wrong token type")

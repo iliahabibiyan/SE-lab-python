@@ -15,7 +15,7 @@ from app.errors import ApiError, register_error_handlers
 from app.events import start_outbox_relay
 from app.metrics import MetricsMiddleware, metrics_response
 from app.middleware import correlation_middleware
-from app.routers import accounts, auth, transfer_check, users
+from app.routers import accounts, audit_log, auth, transfer_check, users
 from app.s2_sync import start_s2_relay
 from app.seed import seed_demo_data
 
@@ -69,6 +69,7 @@ app.include_router(users.router)
 app.include_router(auth.router)
 app.include_router(accounts.router)
 app.include_router(transfer_check.router)
+app.include_router(audit_log.router)
 
 
 @app.get("/health")

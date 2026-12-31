@@ -3,15 +3,22 @@ import type { FormEvent } from "react";
 import type { User } from "../api/auth";
 import type { ProblemInfo } from "../api/problem";
 import { loadUser, updateUser } from "../api/users";
+import { ChangePassword } from "./ChangePassword";
 import { DeactivateProfile } from "./DeactivateProfile";
 import { Field } from "./Field";
 import { ProblemNotice } from "./ProblemNotice";
 
-type Props = { token: string; userId: string; onSessionExpired: () => void; onDeactivated: () => void };
+type Props = {
+  token: string;
+  userId: string;
+  onSessionExpired: () => void;
+  onDeactivated: () => void;
+  onPasswordChanged: () => void;
+};
 
 type Message = { kind: "saved" } | { kind: "refused"; problem: ProblemInfo } | { kind: "unknown"; reason: string };
 
-export function ProfileView({ token, userId, onSessionExpired, onDeactivated }: Props) {
+export function ProfileView({ token, userId, onSessionExpired, onDeactivated, onPasswordChanged }: Props) {
   const [user, setUser] = useState<User | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [phoneNumber, setPhoneNumber] = useState("");
@@ -107,6 +114,8 @@ export function ProfileView({ token, userId, onSessionExpired, onDeactivated }: 
           </p>
         )}
       </form>
+
+      <ChangePassword token={token} onChanged={onPasswordChanged} onSessionExpired={onSessionExpired} />
 
       {user.role === "USER" && (
         <DeactivateProfile token={token} onDeactivated={onDeactivated} onSessionExpired={onSessionExpired} />

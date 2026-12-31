@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete
 
 from app.database import SessionLocal
-from app.models import IdempotencyKey, LoginAttempt, OutboxEvent
+from app.models import IdempotencyKey, LoginAttempt, OutboxEvent, UsedRefreshToken
 from app.utils import utcnow
 
 logger = logging.getLogger("labbank")
@@ -37,6 +37,7 @@ def purge_old_rows(session_factory, now: datetime | None = None) -> tuple[int, i
         db.execute(
             delete(OutboxEvent).where(OutboxEvent.published_at < now - timedelta(days=OUTBOX_KEEP_DAYS))
         )  # an event that was not published has no published_at and stays
+        db.execute(delete(UsedRefreshToken).where(UsedRefreshToken.expires_at < now))  # an expired token is refused
         db.commit()
     return keys, attempts
 

@@ -9,3 +9,8 @@
 40922d60ffe1d1f8fe1092b221eb226fbbaaeaf7:frontend/src/api/schema.d.ts:generic-api-key:283
 40922d60ffe1d1f8fe1092b221eb226fbbaaeaf7:frontend/src/api/schema.d.ts:generic-api-key:284
 40922d60ffe1d1f8fe1092b221eb226fbbaaeaf7:frontend/src/api/schema.d.ts:generic-api-key:597
+
+# The example of a new password in the contract, in the types generated from it, and in the test of the password change
+d5c6f5e6771e5ec51e9f83946e0236599280fe0d:openapi/account.yaml:generic-api-key:271
+1ef9b38aef10157f88263f7f2786fefcee0d9e4e:frontend/src/api/schema.d.ts:generic-api-key:1009
+d5c6f5e6771e5ec51e9f83946e0236599280fe0d:tests/test_account_security.py:generic-api-key:22

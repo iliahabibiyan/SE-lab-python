@@ -42,6 +42,12 @@ class S2Client(Protocol):
     def account_status_changed(self, account_id: str, active: bool, correlation_id: str | None = None) -> None: ...
 
 
+# One client for the whole process. It keeps the connections to S2 open, and making a new one for every try costs
+# seconds on some machines, outside the timeouts. trust_env=False: S2 is a neighbour in the same network, no proxy
+# that is set on the machine is asked.
+_http = httpx.Client(trust_env=False)
+
+
 def _pause(seconds: float) -> None:
     time.sleep(seconds)  # a function of its own, so that the tests can skip the waiting
 
@@ -93,7 +99,7 @@ class HttpS2Client:
             retry = True
             status = None
             try:
-                response = httpx.request(
+                response = _http.request(
                     method, f"{self.base_url}{path}", json=body, headers=headers, timeout=min(self.timeout, time_left)
                 )
                 status = response.status_code

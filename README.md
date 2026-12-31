@@ -89,7 +89,8 @@ pytest -m "not postgres"                 # بقیه (روی SQLite موقت)
 | متغیر | پیش‌فرض | معنی |
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL محلی | اتصال دیتابیس |
-| `JWT_SECRET` | مقدار توسعه در `.env.example` | کلید امضا، حداقل ۱۶ کاراکتر |
+| `JWT_SECRET` | مقدار توسعه در `.env.example` | کلید امضا، حداقل ۳۲ کاراکتر |
+| `MIN_CUSTOMER_AGE` | 18 | حداقل سن مشتری |
 | `MAX_BODY_BYTES` | 65536 | سقف بدنه‌ی درخواست (`413`) |
 | `ACCESS_TOKEN_MINUTES` / `REFRESH_TOKEN_DAYS` | 15 / 7 | عمر توکن‌ها |
 | `MAX_FAILED_LOGIN_ATTEMPTS` / `LOGIN_LOCK_MINUTES` | 5 / 15 | قفل ورود |

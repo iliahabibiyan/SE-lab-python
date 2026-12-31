@@ -50,3 +50,12 @@ def is_valid_phone(value: str) -> bool:
 def is_valid_postal_code(value: str) -> bool:
     """Iranian postal code with the official digit rules."""
     return _POSTAL_PATTERN.fullmatch(value) is not None
+
+
+def password_problem(password: str) -> str | None:
+    """Why the password can not be used, or None."""
+    if len(password.encode("utf-8")) > 72:  # bcrypt only uses the first 72 bytes (a Persian letter is 2 bytes)
+        return "Password must not be longer than 72 bytes"
+    if not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
+        return "Password must contain at least one letter and one digit"
+    return None
